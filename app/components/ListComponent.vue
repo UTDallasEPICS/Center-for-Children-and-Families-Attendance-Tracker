@@ -15,7 +15,7 @@ interface ListItem {
   avatarUrl?: string
   status?: 'green' | 'yellow' | 'red'
   needsCheckIn?: boolean
-  action?: ListItemAction
+  action?: { onClick?: (item: ListItem) => void; href?: string; target?: string }
 }
 
 interface ListGroup {
@@ -27,6 +27,7 @@ const props = defineProps<{
   groups?: ListGroup[]
   items?: ListItem[]
   emptyMessage?: string
+  selectedId?: string | number | null
 }>()
 
 const emit = defineEmits<{
