@@ -1,13 +1,6 @@
 <script setup lang="ts">
+import type {Participant} from '~/types/participants'
 
-interface Participant {
-  recordId: string
-  name: string
-  dob: string
-  phone: string
-  email: string
-  checkedIn: boolean
-}
 
 const items = [
   /*
@@ -155,8 +148,7 @@ function onSelect(value: unknown) {
           <h2 class="text-[#737373] text-lg font-medium mb-3">
             Selected: {{ selectedChild.name }}
           </h2>
-          <CheckInForm :child="selectedChild" @submitted="refresh()" />
-        </template>
+          <WeeklyCheckInForm :participant="selectedChild" :week="week" @saved="refresh()" />        </template>
         <p v-else class="text-neutral-400 mt-10 text-center">
           Select a child to check in
         </p>
