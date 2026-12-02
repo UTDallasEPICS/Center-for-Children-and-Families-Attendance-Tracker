@@ -82,16 +82,4 @@ watch(() => route.path, () => {
   </Teleport>
 
 
- <div class="w-full bg-white shadow sticky top-0 z-50 hidden md:block ">
-    <UNavigationMenu
-      :items="items"
-      color="neutral"
-      variant="link"
-      class="w-full justify-center"
-      :ui="{
-        list: 'isolate min-w-0 flex items-center gap-[clamp(4rem,4vw,6rem)]',
-        linkLabel: 'text-[clamp(.75rem,1.25vw,1.5rem)] !text-black'
-      }"
-    />
-  </div>
 </template>
