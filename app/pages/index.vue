@@ -97,13 +97,11 @@
       </div>
     </div>
 
-    <PopupModals v-model="showPopup">
-      <CheckInPinModal
-        :show="showPopup"
+    <CheckInPinModal
+        v-model="showPopup"
         @cancel="closePopup"
-        @click="closePopup"
-      />
-    </PopupModals>
+    />
+
   </div>
 </template>
 
@@ -149,11 +147,12 @@ const { data : intern, pending : internPending, error : internError, } = useFetc
              })
 
 // placeholder for intern ID, because betterauth isn't implemented yet
-const internID = "001" 
+const internID = "intern-seed-001" 
 
 // no implementation for authorization, so a placeholder value for user_id is here
 const  { data : timeEntries, pending : timePending, error : timeError, } = useFetch<Shift>(`/api/intern/time/${internID}`, {
                method : 'GET', 
+               body: {}
              })
 
 
@@ -204,7 +203,6 @@ async function handleClick() {
             body: { shift_ID: timeEntries.value.shift, internID: internID, clock_in_time: clockIn, clock_out_time: clockOut }, 
           }) 
   
-  await refreshShift()
   closePopup()
   } catch (err) {
     checkError.value = actionType.value === 'checkin' ? 'Check-in failed. Please try again.' : 'Check-out failed. Please try again.'
