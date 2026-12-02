@@ -13,14 +13,16 @@
       role="dialog"
       aria-modal="true"
     >
-      <header class="relative flex min-h-[64px] shrink-0 items-center justify-center px-4">
+      <header class="relative flex min-h-[64px] shrink-0 items-center justify-center border-b border-gray-200 px-4">
         <button
           type="button"
-          class="absolute left-4 flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-gray-100"
-          aria-label="Go back"
+          class="absolute flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-gray-100"
+          :class="closeIcon === 'close' ? 'right-4' : 'left-4'"
+          :aria-label="closeIcon === 'close' ? 'Close' : 'Go back'"
           @click="close"
         >
-          <ChevronLeft class="h-6 w-6" />
+          <X v-if="closeIcon === 'close'" class="h-6 w-6" />
+          <ChevronLeft v-else class="h-6 w-6" />
         </button>
 
         <h2 class="text-base font-semibold text-black">
@@ -36,11 +38,19 @@
 </template>
 
 <script setup lang="ts">
-import { ChevronLeft } from "lucide-vue-next"
+import { ChevronLeft, X } from "lucide-vue-next"
 
-defineProps<{
-  title: string
-}>()
+withDefaults(
+  defineProps<{
+    title: string
+    /**
+     * `back` (the default) puts a chevron on the left; `close` puts an X on
+     * the right, for sheets that dismiss rather than navigate back.
+     */
+    closeIcon?: "back" | "close"
+  }>(),
+  { closeIcon: "back" },
+)
 
 const isOpen = defineModel<boolean>({ default: false })
 
