@@ -1,4 +1,6 @@
 <template>
+
+<PopupModals v-model="isOpen">
   <div class="px-2 pb-2 pt-6 text-center">
     <p class="mb-10 text-2xl font-medium text-[#1a1a1a]">
       Enter 4-digit PIN to check {{ checkedIn ? "out" : "in" }}
@@ -38,10 +40,13 @@
       {{ checkedIn ? "Check Out" : "Check In" }}
     </button>
   </div>
+</PopupModals>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted } from "vue"
+
+const isOpen = defineModel<boolean>({ default: false })
 
 defineProps<{
   checkedIn?: boolean
