@@ -94,3 +94,245 @@ Do not use `Radio` outside of `RadioGroup` — it will always appear unchecked.
   <Radio value="nanny" label="Nanny" :disabled="true" />
 </RadioGroup>
 ```
+
+---
+
+## StatTile
+
+White stat card with a large coloured numeral over a muted label. Sibling to `AttendanceBox`, which renders the same figures as a tinted box for the mobile layout. `StatTile` sizes itself from its container.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `count` | `number` | yes | The figure to display |
+| `label` | `string` | yes | Caption beneath the figure |
+| `tone` | `'present' \| 'late' \| 'calledOff' \| 'absent' \| 'neutral'` | no | Numeral colour. Defaults to `neutral` (body text) |
+| `centered` | `boolean` | no | Centre the contents. Defaults to `false` |
+
+### Example
+
+```vue
+<!-- Site Overview right rail -->
+<div class="grid grid-cols-2 gap-4">
+  <StatTile :count="6" label="Present" tone="present" centered />
+  <StatTile :count="2" label="Late" tone="late" centered />
+</div>
+
+<!-- Intern detail stat row -->
+<StatTile :count="28" label="Hours worked" />
+```
+
+---
+
+## WorkerTable
+
+The desktop Site Overview roster: one row per worker across six columns (name, contact, email, attendance, last attended, status). Use `ListComponent` instead for avatar card rows on mobile.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `workers` | `Worker[]` | yes | Rows to render. See `types/attendance.ts` |
+| `emptyMessage` | `string` | no | Shown when `workers` is empty |
+
+### Events
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `row-click` | `Worker` | A row was clicked or activated by keyboard |
+
+### Example
+
+```vue
+<WorkerTable :workers="visibleWorkers" @row-click="openWorker" />
+```
+
+---
+
+## AttendanceStrip
+
+A run of per-day attendance outcomes, in two renderings.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `days` | `AttendanceDay[]` | yes | Days to render, oldest first |
+| `variant` | `'compact' \| 'detailed'` | no | `compact` (default) is a dense swatch strip; `detailed` is a lettered badge per day with weekday and date |
+| `highlightLast` | `boolean` | no | Ring the final day as the most recent shift |
+
+### Example
+
+```vue
+<!-- Dense strip under a name in a roster list -->
+<AttendanceStrip :days="worker.days" />
+
+<!-- "Last 11 shifts" card -->
+<AttendanceLegend />
+<AttendanceStrip :days="recentDays" variant="detailed" highlight-last />
+```
+
+---
+
+## AttendanceLegend
+
+Colour key for `AttendanceStrip`'s detailed variant. Takes no props — it reads `ATTENDANCE_STATUSES` from `app/utils/attendance.ts`. Kept separate so the strip can be embedded without a legend where space is tight.
+
+### Example
+
+```vue
+<AttendanceLegend />
+```
+
+---
+
+## CheckInCodeCard
+
+The daily check-in code block from the Site Overview right rail: a button that reveals the site's code as a row of large tiles. The code stays hidden until a site manager asks for it.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `code` | `string` | yes | The site's daily code. Each character renders as its own tile |
+| `label` | `string` | no | Button caption. Defaults to `Show Daily Check-In Code` |
+
+### Example
+
+```vue
+<CheckInCodeCard :code="DAILY_CHECK_IN_CODE" />
+```
+
+---
+
+## AvatarComponent
+
+Circular avatar with initials or an image, plus an optional status dot.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `avatarUrl` | `string` | no | Image source. Falls back to `initials` |
+| `initials` | `string` | no | Up to two letters |
+| `status` | `'green' \| 'yellow' \| 'red'` | no | Status dot colour. Omit for no dot |
+| `checkedIn` | `boolean` | no | When `false` (the default), draws an orange "needs check-in" ring. Pass `true` to suppress it |
+| `bgClass` | `string` | no | Background utility for the initials circle. Defaults to a neutral grey |
+| `sizeClass` | `string` | no | Sizing utilities. Defaults to the 48–80px card avatar; compact rows pass e.g. `w-8 h-8` |
+| `textClass` | `string` | no | Font size for the initials. Defaults to `text-base` |
+
+### Example
+
+```vue
+<!-- Compact table row -->
+<AvatarComponent
+  :initials="worker.initials"
+  :bg-class="worker.avatarClass"
+  size-class="w-8 h-8"
+  text-class="text-xs"
+  :checked-in="true"
+/>
+```
+
+---
+
+## AttendanceBox
+
+Tinted attendance stat box used by the mobile Site Overview. Sibling to `StatTile` (the white desktop card). It fills the width it is given, so a row of four fits any phone.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `count` | `number` | no | The figure to display. Defaults to `0` |
+| `attType` | `'Present' \| 'Late' \| 'CalledOff' \| 'Absent'` | no | Which status to tint and label. Defaults to `Present` |
+
+The displayed caption comes from `statusLabel()` in `app/utils/attendance.ts`, so it stays in step with the legend and the desktop pills.
+
+### Example
+
+```vue
+<div class="flex gap-2 px-4">
+  <AttendanceBox :count="totals.present" att-type="Present" />
+  <AttendanceBox :count="totals.late" att-type="Late" />
+  <AttendanceBox :count="totals.calledOff" att-type="CalledOff" />
+  <AttendanceBox :count="totals.absent" att-type="Absent" />
+</div>
+```
+
+---
+
+## WorkerAccordionList
+
+The mobile Site Overview roster: one row per worker (name, check-in label, status icon, chevron), expanding in place to show that worker's most recent shift and a button to open the full attendance sheet.
+
+Use `WorkerTable` for the desktop columns, and `ListComponent` where an avatar-led row is wanted.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `workers` | `Worker[]` | yes | Rows to render. See `types/attendance.ts` |
+| `emptyMessage` | `string` | no | Shown when `workers` is empty |
+
+### Events
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `view-attendance` | `Worker` | "View full attendance" was tapped inside an expanded row |
+
+Only one row is expanded at a time; tapping an open row collapses it.
+
+### Example
+
+```vue
+<WorkerAccordionList
+  :workers="visibleWorkers"
+  empty-message="No workers match this filter."
+  @view-attendance="openSheet"
+/>
+```
+
+---
+
+## InternAttendanceSheet
+
+Full-screen mobile attendance sheet for one intern: profile header, location and contact links, then a card per shift. The mobile counterpart of the `/siteManager/[id]` desktop detail page. Built on `FullScreenPopup` with its `close` affordance, since it dismisses rather than navigating back.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `modelValue` | `boolean` | yes | Open state (`v-model`) |
+| `worker` | `Worker \| null` | yes | The intern to show. `null` renders nothing |
+
+### Example
+
+```vue
+<InternAttendanceSheet v-model="sheetOpen" :worker="sheetWorker" />
+```
+
+---
+
+## FullScreenPopup
+
+Full-screen white overlay with a centred title and a dismiss control.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `modelValue` | `boolean` | yes | Open state (`v-model`) |
+| `title` | `string` | yes | Centred header text |
+| `closeIcon` | `'back' \| 'close'` | no | `back` (default) puts a chevron on the left; `close` puts an X on the right, for sheets that dismiss rather than navigate back |
+
+Page scrolling is locked while open, and restored on close or unmount.
+
+### Example
+
+```vue
+<FullScreenPopup v-model="isOpen" title="Attendance" close-icon="close">
+  <!-- sheet contents -->
+</FullScreenPopup>
+```
