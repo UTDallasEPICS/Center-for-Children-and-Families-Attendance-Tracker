@@ -143,7 +143,7 @@ const internInfo = ref({ user_name: '', user_email: '', user_phone: '', location
 
 const { data : intern, pending : internPending, error : internError, } = useFetch(`/api/intern`, { 
                method : 'POST',
-               body: { internInfo }
+               body: { user_name: internInfo.value.user_name, user_email: internInfo.value.user_email, user_phone: internInfo.value.user_phone, location_ID: internInfo.value.location_ID }
              })
 
 // placeholder for intern ID, because betterauth isn't implemented yet
@@ -152,7 +152,7 @@ const internID = "intern-seed-001"
 // no implementation for authorization, so a placeholder value for user_id is here
 const  { data : timeEntries, pending : timePending, error : timeError, } = useFetch<Shift>(`/api/intern/time/${internID}`, {
                method : 'GET', 
-               body: {}
+               body: { shift: timeEntries.value.shift, start_time: timeEntries.value.clock_in_time, end_time: timeEntries.value.clock_out_time }
              })
 
 
