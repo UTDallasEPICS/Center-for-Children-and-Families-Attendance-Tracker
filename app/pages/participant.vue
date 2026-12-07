@@ -40,7 +40,6 @@ const { data: participants, error, refresh } = await useFetch<Participant[]>('/a
   },
 )
 
-console.log('Participants:', participants.value)
 // Clear selection when switching libraries
 watch(selectedItem, () => { selectedChildId.value = null })
 
