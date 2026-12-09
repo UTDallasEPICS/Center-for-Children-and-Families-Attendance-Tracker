@@ -1,46 +1,41 @@
 <template>
+  <PopupModals v-model="isOpen">
+    <div class="px-5 pb-7 pt-9 text-center">
+      <p class="mb-[22px] text-base font-medium text-[#1a1a1a]">
+        Enter 4-digit PIN to check {{ checkedIn ? "out" : "in" }}
+      </p>
 
-<PopupModals v-model="isOpen">
-  <div class="px-2 pb-2 pt-6 text-center">
-    <p class="mb-10 text-2xl font-medium text-[#1a1a1a]">
-      Enter 4-digit PIN to check {{ checkedIn ? "out" : "in" }}
-    </p>
+      <div class="mb-9 flex justify-center gap-1.5">
+        <input
+          v-for="(digit, index) in pinDigits"
+          :key="index"
+          :ref="(el) => (inputRefs[index] = el as HTMLInputElement)"
+          v-model="pinDigits[index]"
+          type="text"
+          inputmode="numeric"
+          maxlength="1"
+          class="h-12 w-10 rounded-md border bg-white text-center text-xl font-normal text-[#1a1a1a] transition-colors duration-200 focus:border-[#E87500] focus:outline-none"
+          :class="pinDigits[index] ? 'border-[#E87500]' : 'border-[#E5E5E5]'"
+          @input="handleInput(index, $event)"
+          @keydown="handleKeydown(index, $event)"
+          @paste="handlePaste"
+        />
+      </div>
 
-    <div class="mb-10 flex justify-center gap-3">
-      <input
-        v-for="(digit, index) in pinDigits"
-        :key="index"
-        :ref="(el) => (inputRefs[index] = el as HTMLInputElement)"
-        v-model="pinDigits[index]"
-        type="text"
-        inputmode="numeric"
-        maxlength="1"
-        class="h-[72px] w-14 rounded-xl border-2 bg-white text-center text-3xl font-medium text-[#1a1a1a] transition-all duration-200 focus:outline-none focus:border-[#E87500]"
-        :class="
-          pinDigits[index]
-            ? 'border-[#E87500] shadow-[0_4px_14px_rgba(232,117,0,0.25)]'
-            : 'border-[#E5E5E5]'
-        "
-        @input="handleInput(index, $event)"
-        @keydown="handleKeydown(index, $event)"
-        @paste="handlePaste"
-      />
+      <p v-if="errorMessage" class="-mt-6 mb-4 text-sm text-red-500">
+        {{ errorMessage }}
+      </p>
+
+      <button
+        type="button"
+        :disabled="!isPinComplete"
+        class="flex h-12 w-full items-center justify-center rounded-lg bg-[#E87500] text-sm font-medium text-white transition-colors duration-300 hover:bg-[#d06a00] disabled:cursor-not-allowed disabled:opacity-50"
+        @click="handleConfirm"
+      >
+        {{ checkedIn ? "Check Out" : "Check In" }}
+      </button>
     </div>
-
-    <p v-if="errorMessage" class="mb-4 -mt-6 text-sm text-red-500">
-      {{ errorMessage }}
-    </p>
-
-    <button
-      type="button"
-      :disabled="!isPinComplete"
-      class="flex h-14 w-full items-center justify-center rounded-xl bg-[#E87500] text-lg font-medium text-white transition-colors duration-300 hover:bg-[#d06a00] disabled:cursor-not-allowed disabled:opacity-50"
-      @click="handleConfirm"
-    >
-      {{ checkedIn ? "Check Out" : "Check In" }}
-    </button>
-  </div>
-</PopupModals>
+  </PopupModals>
 </template>
 
 <script setup lang="ts">

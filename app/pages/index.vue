@@ -33,7 +33,6 @@
         </div>
 
         <div class="md:flex md:flex-col">
-
           <section class="hidden rounded-lg border border-neutral-200 bg-white p-5 md:block md:h-[266px] md:w-[512px]">
             <h2 class="mb-4 text-center text-[24px] font-medium leading-[1.4] text-neutral-900">Upcoming Shifts</h2>
             <ul class="space-y-4">
@@ -150,16 +149,17 @@ const { data : intern, pending : internPending, error : internError, } = useFetc
 const internID = "intern-seed-001" 
 
 // no implementation for authorization, so a placeholder value for user_id is here
-const  { data : timeEntries, pending : timePending, error : timeError, } = useFetch<Shift>(`/api/intern/time/${internID}`, {
-               method : 'GET', 
-               body: { shift: timeEntries.value.shift, start_time: timeEntries.value.clock_in_time, end_time: timeEntries.value.clock_out_time }
-             })
+const {
+  data: timeEntries,
+  pending: timePending,
+  error: timeError,
+} = await useFetch<Shift>(`/api/intern/time/${internID}`)
+  
+  
+  console.log("timeEntries", timeEntries.value?.shift)
+ 
+  
 
-
-const upcomingShifts = ref([
-  { date: '3/24/2026', time: '1:15pm → 6:45pm' },
-  { date: '3/28/2026', time: '4:00pm → 8:00pm' },
-])
              
 const checkedIn = ref(false)
 const actionType = ref<'checkin' | 'checkout'>('checkin')
@@ -198,12 +198,13 @@ async function handleClick() {
   }
 
   try {
-    await $fetch(`/api/intern/time/${internID}`, {
-            method: 'POST',
-            body: { shift_ID: timeEntries.value.shift, internID: internID, clock_in_time: clockIn, clock_out_time: clockOut }, 
-          }) 
-  
-  closePopup()
+    const { data: timeEntries, pending: timePending, error: timeError, refresh } =
+  await useFetch<Shift>(`/api/intern/time/${internID}`)
+
+  // in handleClick, after the $fetch POST:
+  await refresh()
+  checkedIn.value = actionType.value === 'checkin'
+closePopup()
   } catch (err) {
     checkError.value = actionType.value === 'checkin' ? 'Check-in failed. Please try again.' : 'Check-out failed. Please try again.'
   } finally {
