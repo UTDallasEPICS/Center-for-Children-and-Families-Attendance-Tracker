@@ -102,9 +102,9 @@ function onSelect(value: unknown) {
     <!-- Header -> Week/Search Bar -->
     <div class="flex flex-wrap items-center gap-4 mt-6">
       <span class="text-[#737373] text-lg font-medium shrink-0">Week {{ week }}</span>
-      <SearchBarComponent v-model="search" class="w-full sm:w-72 order-last sm:order-none" />
-      <div class="ml-auto">
-        <Dropdown v-model:current="selectedItem" :items="items" width-class="w-full sm:w-70" />
+      <SearchBarComponent v-model="search" class="w-full order-last lg:order-none lg:w-72" />
+      <div class="w-full min-w-0 sm:w-auto sm:ml-auto">
+        <Dropdown v-model:current="selectedItem" :items="items" width-class="w-full sm:w-72" />
       </div>
     </div>
 
