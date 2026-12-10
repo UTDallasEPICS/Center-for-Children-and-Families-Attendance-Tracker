@@ -49,53 +49,44 @@ const FIXTURE_FAMILY_KEYS = [
 ] as const
 
 function fixtureRows(): Record<string, string>[] {
-  return [
-    {
-      record_id: '1',
-      redcap_event_name: 'week_1_arm_1',
-      sem: '4',
-      reg_site: '1',
-      chname_reg: 'Alex',
-      chlname_reg: 'Test',
-      chdob_reg: '2019-03-15',
-      mfname_reg: 'Morgan',
-      mlname_reg: 'Test',
-      mphone_reg: '555-010-0001',
-      memail_reg: 'morgan.test@example.com',
-      note_family_info: 'seed fixture',
-      family_information_complete: '2',
-    },
-    {
-      record_id: '2',
-      redcap_event_name: 'week_1_arm_1',
-      sem: '4',
-      reg_site: '5',
-      chname_reg: 'Blake',
-      chlname_reg: 'Test',
-      chdob_reg: '2020-11-02',
-      mfname_reg: 'Jordan',
-      mlname_reg: 'Test',
-      mphone_reg: '555-010-0002',
-      memail_reg: 'jordan.test@example.com',
-      note_family_info: 'seed fixture',
-      family_information_complete: '2',
-    },
-    {
-      record_id: '3',
-      redcap_event_name: 'week_1_arm_1',
-      sem: '4',
-      reg_site: '3',
-      chname_reg: 'Casey',
-      chlname_reg: 'Test',
-      chdob_reg: '2021-07-20',
-      mfname_reg: 'Riley',
-      mlname_reg: 'Test',
-      mphone_reg: '555-010-0003',
-      memail_reg: 'riley.test@example.com',
-      note_family_info: 'seed fixture',
-      family_information_complete: '2',
-    },
-  ]
+  const LOCATIONS = 10
+  const PER_LOCATION = 5
+  const childFirst = ['Alex', 'Blake', 'Casey', 'Dana', 'Ellis'] as const
+  const parentFirst = ['Morgan', 'Jordan', 'Riley', 'Avery', 'Quinn'] as const
+  const dobBySlot = [
+    '2019-03-15',
+    '2020-11-02',
+    '2021-07-20',
+    '2018-05-09',
+    '2022-01-28',
+  ] as const
+
+  const rows: Record<string, string>[] = []
+  let recordId = 1
+
+  for (let site = 1; site <= LOCATIONS; site++) {
+    for (let slot = 0; slot < PER_LOCATION; slot++) {
+      const id = String(recordId)
+      rows.push({
+        record_id: id,
+        redcap_event_name: 'week_1_arm_1',
+        sem: '4',
+        reg_site: String(site),
+        chname_reg: childFirst[slot]!,
+        chlname_reg: 'Test',
+        chdob_reg: dobBySlot[slot]!,
+        mfname_reg: parentFirst[slot]!,
+        mlname_reg: 'Test',
+        mphone_reg: `555-010-${String(recordId).padStart(4, '0')}`,
+        memail_reg: `seed.site${site}.u${slot + 1}@example.com`,
+        note_family_info: 'seed fixture',
+        family_information_complete: '2',
+      })
+      recordId++
+    }
+  }
+
+  return rows
 }
 
 function requireEnv(name: 'REDCAP_API_URL' | 'REDCAP_API_TOKEN'): string {
@@ -199,8 +190,11 @@ async function assertSeedState(): Promise<string[]> {
     throw new Error(`unexpected export body: ${bodyText}`)
   }
 
+  const fixtures = fixtureRows()
+  const seedRecordIds = fixtures.map((row) => row.record_id)
+  const seedRecordIdSet = new Set(seedRecordIds)
   const fixtureById = new Map(
-    fixtureRows().map((row) => [row.record_id, row] as const),
+    fixtures.map((row) => [row.record_id, row] as const),
   )
 
   const trim = (v: string | undefined) => (v ?? '').trim()
@@ -213,12 +207,12 @@ async function assertSeedState(): Promise<string[]> {
     }
 
     const recordId = trim(row.record_id)
-    if (recordId && !['1', '2', '3'].includes(recordId)) {
+    if (recordId && !seedRecordIdSet.has(recordId)) {
       throw new Error('family fixture mismatch')
     }
   }
 
-  for (const expectedId of ['1', '2', '3'] as const) {
+  for (const expectedId of seedRecordIds) {
     const expected = fixtureById.get(expectedId)!
     const week1Rows = rows.filter(
       (r) => trim(r.record_id) === expectedId && trim(r.redcap_event_name) === 'week_1_arm_1',
@@ -240,7 +234,7 @@ async function assertSeedState(): Promise<string[]> {
     const recordId = trim(row.record_id)
     const eventName = trim(row.redcap_event_name)
 
-    if (!recordId || !['1', '2', '3'].includes(recordId)) continue
+    if (!recordId || !seedRecordIdSet.has(recordId)) continue
 
     const isWeek1Fixture =
       eventName === 'week_1_arm_1' && trim(row.record_id) === recordId
@@ -254,7 +248,7 @@ async function assertSeedState(): Promise<string[]> {
     }
   }
 
-  return ['1', '2', '3']
+  return seedRecordIds
 }
 
 function printUsage(): never {
