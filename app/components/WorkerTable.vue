@@ -20,6 +20,21 @@ const emit = defineEmits<{
   (e: 'row-click', worker: Worker): void
 }>()
 
+/**
+ * Whether the attendance view for the clicked row should be open.
+ *
+ * The attendance view itself lives outside this component (issue #165), so
+ * the table only declares that it should open and leaves the rendering to
+ * whatever the parent binds this to.
+ */
+const attendanceHistoryOpen = defineModel<boolean>('attendanceHistoryOpen', { default: false })
+
+/** Name the row, then raise the flag. */
+function activate(worker: Worker) {
+  emit('row-click', worker)
+  attendanceHistoryOpen.value = true
+}
+
 /** Lucide glyph for the STATUS column. */
 function statusIcon(status: AttendanceStatus) {
   if (status === 'present') return CircleCheck
@@ -63,9 +78,9 @@ function statusIcon(status: AttendanceStatus) {
           :key="worker.id"
           class="cursor-pointer border-b border-gray-100 transition-colors last:border-b-0 hover:bg-slate-50"
           tabindex="0"
-          @click="emit('row-click', worker)"
-          @keydown.enter="emit('row-click', worker)"
-          @keydown.space.prevent="emit('row-click', worker)"
+          @click="activate(worker)"
+          @keydown.enter="activate(worker)"
+          @keydown.space.prevent="activate(worker)"
         >
           <!-- Name: avatar + check-in time. `checked-in` suppresses
                AvatarComponent's orange "needs check-in" ring. -->

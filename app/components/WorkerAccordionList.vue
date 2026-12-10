@@ -19,6 +19,20 @@ const emit = defineEmits<{
   (e: 'view-attendance', worker: Worker): void
 }>()
 
+/**
+ * Whether the attendance view for the tapped intern should be open.
+ *
+ * Per issue #165 the attendance view is not implemented here — the list only
+ * exposes the flag and names the intern via `view-attendance`.
+ */
+const attendanceHistoryOpen = defineModel<boolean>('attendanceHistoryOpen', { default: false })
+
+/** Name the intern, then raise the flag. */
+function activate(worker: Worker) {
+  emit('view-attendance', worker)
+  attendanceHistoryOpen.value = true
+}
+
 /** Id of the row currently expanded, or `null` when all are collapsed. */
 const expandedId = ref<number | null>(null)
 
@@ -113,7 +127,7 @@ function statusIcon(status: AttendanceStatus) {
             type="button"
             class="mt-3 w-full rounded-lg py-2 text-sm text-white transition hover:opacity-90"
             style="background: var(--color-brand-green);"
-            @click="emit('view-attendance', worker)"
+            @click="activate(worker)"
           >
             View full attendance
           </button>

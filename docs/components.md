@@ -135,6 +135,7 @@ The desktop Site Overview roster: one row per worker across six columns (name, c
 |------|------|----------|-------------|
 | `workers` | `Worker[]` | yes | Rows to render. See `types/attendance.ts` |
 | `emptyMessage` | `string` | no | Shown when `workers` is empty |
+| `attendanceHistoryOpen` | `boolean` | no | `v-model`. Set to `true` when a row is activated. The attendance view is not rendered here — the table only declares that it should open |
 
 ### Events
 
@@ -145,12 +146,18 @@ The desktop Site Overview roster: one row per worker across six columns (name, c
 ### Example
 
 ```vue
-<WorkerTable :workers="visibleWorkers" @row-click="openWorker" />
+<WorkerTable
+  v-model:attendance-history-open="attendanceHistoryOpen"
+  :workers="visibleWorkers"
+  @row-click="attendanceWorker = $event"
+/>
 ```
 
 ---
 
 ## AttendanceStrip
+
+> Not mounted anywhere yet — kept for whoever builds the attendance check-in view.
 
 A run of per-day attendance outcomes, in two renderings.
 
@@ -275,6 +282,7 @@ Use `WorkerTable` for the desktop columns, and `ListComponent` where an avatar-l
 |------|------|----------|-------------|
 | `workers` | `Worker[]` | yes | Rows to render. See `types/attendance.ts` |
 | `emptyMessage` | `string` | no | Shown when `workers` is empty |
+| `attendanceHistoryOpen` | `boolean` | no | `v-model`. Set to `true` when "View full attendance" is tapped. The attendance view is not rendered here |
 
 ### Events
 
@@ -288,29 +296,33 @@ Only one row is expanded at a time; tapping an open row collapses it.
 
 ```vue
 <WorkerAccordionList
+  v-model:attendance-history-open="attendanceHistoryOpen"
   :workers="visibleWorkers"
   empty-message="No workers match this filter."
-  @view-attendance="openSheet"
+  @view-attendance="attendanceWorker = $event"
 />
 ```
 
 ---
 
-## InternAttendanceSheet
+## AttendanceHistoryPlaceholder
 
-Full-screen mobile attendance sheet for one intern: profile header, location and contact links, then a card per shift. The mobile counterpart of the `/siteManager/[id]` desktop detail page. Built on `FullScreenPopup` with its `close` affordance, since it dismisses rather than navigating back.
+Stand-in for the attendance check-in view, which is owned by another team member and is not implemented here. The roster components expose an `attendanceHistoryOpen` boolean saying the attendance view should open; this banner acknowledges that request until the real view exists. Swap it out when that lands — the flag it binds to does not change.
 
 ### Props
 
 | Prop | Type | Required | Description |
 |------|------|----------|-------------|
-| `modelValue` | `boolean` | yes | Open state (`v-model`) |
-| `worker` | `Worker \| null` | yes | The intern to show. `null` renders nothing |
+| `modelValue` | `boolean` | yes | Whether the banner is showing (`v-model`) |
+| `workerName` | `string \| null` | no | Named in the banner's second line |
 
 ### Example
 
 ```vue
-<InternAttendanceSheet v-model="sheetOpen" :worker="sheetWorker" />
+<AttendanceHistoryPlaceholder
+  v-model="attendanceHistoryOpen"
+  :worker-name="attendanceWorker?.name"
+/>
 ```
 
 ---

@@ -49,19 +49,12 @@ const today = new Date().toLocaleDateString('en-US', {
   year: 'numeric',
 })
 
-function openWorker(worker: Worker) {
-  navigateTo(`/siteManager/${worker.id}`)
-}
-
-// Mobile drills into an intern with a full-screen sheet rather than a route,
-// so the overview keeps its scroll position and filters behind it.
-const sheetWorker = ref<Worker | null>(null)
-const sheetOpen = ref(false)
-
-function openSheet(worker: Worker) {
-  sheetWorker.value = worker
-  sheetOpen.value = true
-}
+// Attendance check-in is owned by another team member and is not part of this
+// PR. Both rosters expose an `attendanceHistoryOpen` boolean saying the view
+// should open; until that view exists, the page acknowledges it with a banner
+// rather than navigating anywhere.
+const attendanceHistoryOpen = ref(false)
+const attendanceWorker = ref<Worker | null>(null)
 </script>
 
 <template>
@@ -109,12 +102,11 @@ function openSheet(worker: Worker) {
       </div>
 
       <WorkerAccordionList
+        v-model:attendance-history-open="attendanceHistoryOpen"
         :workers="visibleWorkers"
         empty-message="No workers match this filter."
-        @view-attendance="openSheet"
+        @view-attendance="attendanceWorker = $event"
       />
-
-      <InternAttendanceSheet v-model="sheetOpen" :worker="sheetWorker" />
     </div>
 
     <!-- Desktop layout -->
@@ -135,7 +127,11 @@ function openSheet(worker: Worker) {
           </span>
         </div>
 
-        <WorkerTable :workers="visibleWorkers" @row-click="openWorker" />
+        <WorkerTable
+          v-model:attendance-history-open="attendanceHistoryOpen"
+          :workers="visibleWorkers"
+          @row-click="attendanceWorker = $event"
+        />
       </section>
 
       <!-- Right rail -->
@@ -150,5 +146,11 @@ function openSheet(worker: Worker) {
         <CheckInCodeCard :code="selectedSite.code" />
       </aside>
     </div>
+
+    <!-- Shared by every viewport: the stand-in for attendance check-in. -->
+    <AttendanceHistoryPlaceholder
+      v-model="attendanceHistoryOpen"
+      :worker-name="attendanceWorker?.name"
+    />
   </div>
 </template>
