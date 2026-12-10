@@ -10,7 +10,8 @@
         "postinstall": "nuxt prepare",
         "typecheck": "nuxt typecheck",
         "lint": "eslint .",
-        "lint:fix": "eslint . --fix"
+        "lint:fix": "eslint . --fix",
+        "seed:redcap": "tsx scripts/seed-redcap.ts"
     },
     "dependencies": {
         "@fullcalendar/core": "^6.1.15",
