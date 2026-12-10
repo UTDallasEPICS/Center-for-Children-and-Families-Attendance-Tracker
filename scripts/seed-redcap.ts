@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { pathToFileURL } from 'node:url'
 
 const ATTENDANCE_FIELDS = [
   'week_checkin',
@@ -100,8 +101,7 @@ function fixtureRows(): Record<string, string>[] {
 function requireEnv(name: 'REDCAP_API_URL' | 'REDCAP_API_TOKEN'): string {
   const value = process.env[name]?.trim()
   if (!value) {
-    console.error(`missing ${name}`)
-    process.exit(1)
+    throw new Error(`missing ${name}`)
   }
   return value
 }
@@ -262,19 +262,7 @@ function printUsage(): never {
   process.exit(1)
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2)
-  if (args.length === 0) {
-    const ids = await listRecordIds()
-    console.log(`record_ids: ${ids.join(' ')}`.replace(/: $/, ':'))
-    console.log('dry-run: no records changed')
-    return
-  }
-
-  if (args.length !== 1 || args[0] !== '--apply') {
-    printUsage()
-  }
-
+export async function applyRedcapSeed(): Promise<void> {
   requireEnv('REDCAP_API_URL')
   requireEnv('REDCAP_API_TOKEN')
 
@@ -313,8 +301,32 @@ async function main(): Promise<void> {
   console.log('apply: family seeded, attendance empty')
 }
 
-main().catch((err: unknown) => {
-  const message = err instanceof Error ? err.message : String(err)
-  console.error(message)
-  process.exit(1)
-})
+async function runCli(): Promise<void> {
+  const args = process.argv.slice(2)
+  if (args.length === 0) {
+    const ids = await listRecordIds()
+    console.log(`record_ids: ${ids.join(' ')}`.replace(/: $/, ':'))
+    console.log('dry-run: no records changed')
+    return
+  }
+
+  if (args.length !== 1 || args[0] !== '--apply') {
+    printUsage()
+  }
+
+  await applyRedcapSeed()
+}
+
+function isCliEntry(): boolean {
+  const entry = process.argv[1]
+  if (!entry) return false
+  return import.meta.url === pathToFileURL(entry).href
+}
+
+if (isCliEntry()) {
+  runCli().catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error(message)
+    process.exit(1)
+  })
+}
