@@ -121,8 +121,8 @@
 
         <!-- Calendar: aligned to bottom of second box on md -->
        <!-- Calendar: natural height & width on sm, bottom-aligned on md -->
-        <div class="min-w-0 md:flex md:w-full md:flex-col md:items-stretch">
-          <CalendarSection class="mx-auto md:mx-0 md:w-full" />
+        <div class="min-w-0">
+          <CalendarSection class="mx-auto " />
         </div>
       </div>
     </div>
