@@ -15,13 +15,15 @@ export default defineEventHandler(async (event) => {
     getWeekCheckIns(week),
   ])
 
-  return participants.map((p) => ({
-  id: toPublicId(p.recordId, semester, location),
-  name: p.name,
-  dob: p.dob,
-  checkedIn: checkedInIds.has(String(p.recordId)),
-  semester: p.sem,
-  location,
-  week,
-}))
+  return participants.map(p => ({
+    id: toPublicId(p.recordId, semester, location),
+    name: p.name,
+    dob: p.dob,
+    phone: p.phone,
+    email: p.email,
+    checkedIn: checkedInIds.has(String(p.recordId)),
+    semester: p.sem,
+    location,
+    week,
+  }))
 })
