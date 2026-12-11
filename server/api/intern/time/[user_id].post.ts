@@ -77,38 +77,41 @@ console.log(
     // }
 
     // 3. Validate attendance code
+    // 3. Validate attendance code
     const actualCode = activeShift.location.attendance_code
     const inputCode = check_in_code
 
-    console.log("\n========== PIN DEBUG ==========")
-    console.log("Submitted code:", inputCode)
-    console.log("Database attendance code:", actualCode)
-    console.log("PIN MATCH:", inputCode === actualCode)
-    console.log(
-      "Validation result:",
-      inputCode === actualCode ? "SUCCESS" : "FAILED"
-    )
-    console.log("===============================")
+    if (!import.meta.dev) {
+      console.log("\n========== PIN DEBUG ==========")
+      console.log("Submitted code:", inputCode)
+      console.log("Database attendance code:", actualCode)
+      console.log("PIN MATCH:", inputCode === actualCode)
+      console.log("===============================")
 
-    if (check_in_type) {
-      if (!actualCode || actualCode !== inputCode) {
-        throw createError({
-          statusCode: 400,
-          statusMessage: "Invalid attendance code"
-        })
-      }
+      if (check_in_type) {
+        if (!actualCode || actualCode !== inputCode) {
+          throw createError({
+            statusCode: 400,
+            statusMessage: "Invalid attendance code"
+          })
+        }
 
-      if (
-        activeShift.location.code_expires_at &&
-        curr_date > activeShift.location.code_expires_at
-      ) {
-        throw createError({
-          statusCode: 400,
-          statusMessage: "Attendance code has expired"
-        })
+        if (
+          activeShift.location.code_expires_at &&
+          curr_date > activeShift.location.code_expires_at
+        ) {
+          throw createError({
+            statusCode: 400,
+            statusMessage: "Attendance code has expired"
+          })
+        }
       }
     }
 
+    console.log(
+      "Attendance code validation:",
+      import.meta.dev ? "SKIPPED (DEVELOPMENT)" : "ENFORCED (PRODUCTION)"
+    )
     // 4. Find existing attendance
     let attendance = await prisma.attendance.findFirst({
       where: {
