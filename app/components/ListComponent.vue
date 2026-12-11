@@ -15,7 +15,7 @@ interface ListItem {
   avatarUrl?: string
   status?: 'green' | 'yellow' | 'red'
   needsCheckIn?: boolean
-  action?: ListItemAction
+  action?: { onClick?: (item: ListItem) => void; href?: string; target?: string }
 }
 
 interface ListGroup {
@@ -27,6 +27,7 @@ const props = defineProps<{
   groups?: ListGroup[]
   items?: ListItem[]
   emptyMessage?: string
+  selectedId?: string | number | null
 }>()
 
 const emit = defineEmits<{
@@ -72,15 +73,12 @@ function getStatusDotStyle(status: string) {
       <!-- Grouped layout -->
       <template v-if="groups">
         <div v-for="group in groups" :key="group.title">
-
-          <div
-            class="px-4 pt-4 pb-2 uppercase"
-            style="color: var(--color-text-sub-light); font-family: 'Roboto', sans-serif; font-weight: 400; font-size: 14px; line-height: 145%; letter-spacing: normal;"
-          >
-            {{ group.title }}
-          </div>
-          <div style="height: 1px; background: var(--color-border, #e5e7eb); margin: 0 0 4px 0;" />
-
+          <template v-if="group.title">
++            <div class="px-4 pt-4 pb-2 uppercase"
++              style="color: var(--color-text-sub-light); font-family: 'Roboto', sans-serif; font-weight: 400; font-size: 14px; line-height: 145%; letter-spacing: normal;">{{ group.title }}
++            </div>
++            <div style="height: 1px; background: var(--color-border, #e5e7eb); margin: 0 0 4px 0;" />
++         </template>
           <component
             v-for="item in group.items"
             :key="String(item.id)"

@@ -18,6 +18,7 @@ export default defineNuxtConfig({
             testSiteManagerId: process.env.TEST_SITE_MANAGER_ID,
             testAdminId: process.env.TEST_ADMIN_ID,
         },
+        idSecret: '',
     },
 
     devtools: { enabled: true },
