@@ -1,3 +1,4 @@
+import { pickNextShiftId } from '#shared/nextShift'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -162,9 +163,30 @@ export default defineEventHandler(async (event) => {
       console.log("=======================================")
     }
 
+    const siteShifts = await prisma.scheduled_day.findMany({
+      where: { site_ID: activeShift.site_ID },
+      orderBy: { start_time: 'asc' },
+      select: { id: true, start_time: true, end_time: true },
+    })
+    const nextShiftId = pickNextShiftId(
+      siteShifts.map(shift => ({
+        id: shift.id,
+        start: shift.start_time,
+        end: shift.end_time,
+      })),
+      curr_date,
+    )
+    if (nextShiftId) {
+      await prisma.intern.update({
+        where: { id: internID },
+        data: { next_shift_ID: nextShiftId },
+      })
+    }
+
     console.log("\n========== API SUCCESS ==========")
     console.log("Attendance successfully saved")
     console.log("Action:", check_in_type ? "CHECK IN" : "CHECK OUT")
+    console.log("Next shift ID:", nextShiftId)
     console.log("================================\n")
 
     return attendance

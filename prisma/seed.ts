@@ -13,11 +13,13 @@
 // Weekday shifts are 9 AM–12 PM local. The shift on today's date runs from
 // one hour ago until one hour from now. Saturday and Sunday get that same
 // window as an extra shift, so a seed always has one shift in progress.
+// That live shift gets attendance status FUTURE_SHIFT with no clock times.
 
 import { PrismaClient, Attendance_status } from '../prisma/generated/client'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 import { applyRedcapSeed } from '../scripts/seed-redcap'
 import { SITES } from '../shared/sites'
+import { pickNextShiftId } from '../shared/nextShift'
 import { currentWeek, weekDays } from '../shared/week'
 
 const adapter = new PrismaBetterSqlite3({ url: process.env['DATABASE_URL'] ?? 'file:./prisma/dev.db' })
@@ -226,12 +228,15 @@ async function main() {
       const ongoing = shift.start <= now && shift.end > now
 
       let status: Attendance_status = Attendance_status.PRESENT
-      // Clock-in is relative to this shift's start. An in-progress shift has
-      // no clock-out yet, so the intern still reads as checked in.
       let clockIn: Date | null = new Date(shift.start.getTime() - 2 * 60 * 1000)
-      let clockOut: Date | null = ongoing ? null : shift.end
+      let clockOut: Date | null = shift.end
 
-      if (code === 'L') {
+      if (ongoing) {
+        status = Attendance_status.FUTURE_SHIFT
+        clockIn = null
+        clockOut = null
+      }
+      else if (code === 'L') {
         // Late is not a database status — it is a clock-in after the shift
         // started, and the API derives it from these two timestamps.
         clockIn = new Date(shift.start.getTime() + 14 * 60 * 1000)
@@ -313,13 +318,12 @@ async function main() {
   // --- Next shift pointers ---
   for (const seed of INTERNS) {
     const shifts = scheduledDays[seed.siteId] ?? []
-    const live = shifts.find(shift => shift.start <= now && shift.end > now)
-    const next = live ?? shifts.find(shift => shift.start > now) ?? shifts[0]
-    if (!next) continue
+    const nextId = pickNextShiftId(shifts, now)
+    if (!nextId) continue
 
     await prisma.intern.update({
       where: { id: seed.id },
-      data: { next_shift_ID: next.id },
+      data: { next_shift_ID: nextId },
     })
   }
   console.log('linked next shifts')

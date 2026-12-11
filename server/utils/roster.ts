@@ -27,6 +27,7 @@ export function deriveStatus(
   if (!attendance) return 'absent'
   if (attendance.status === 'CALLED_OFF') return 'calledOff'
   if (attendance.status === 'ABSENT') return 'absent'
+  if (attendance.status === 'FUTURE_SHIFT') return 'absent'
   if (!attendance.clock_in_time) return 'absent'
 
   return attendance.clock_in_time > scheduledStart ? 'late' : 'present'
