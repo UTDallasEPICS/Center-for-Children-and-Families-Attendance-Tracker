@@ -1,5 +1,4 @@
-export default defineEventHandler(async (event) => { //Got rid of defineEventHandler import
-    // Removed parameter checking
+export default defineEventHandler(async (event) => {
     const internID = event.context.params?.user_id as string
 
     if (!internID) {
@@ -13,19 +12,27 @@ export default defineEventHandler(async (event) => { //Got rid of defineEventHan
 
     const attendanceRecords = await prisma.attendance.findMany({
         where: { internID },
-        orderBy: { clock_in_time: "asc" }
+        include: {
+            scheduled_day: true
+        },
+        orderBy: {
+            scheduled_day: {
+                start_time: "asc"
+            }
+        }
     })
 
     const previous_shifts = []
     const future_shifts = []
 
-    attendanceRecords.forEach((record) => {
-        const shiftTime = record.clock_in_time
-            ? new Date(record.clock_in_time).getTime()
-            : null
+attendanceRecords.forEach((record) => {
+    const shiftTime = record.scheduled_day.start_time;
+})
 
         const shift = {
-            datetime: new Date(shiftTime).toISOString(),
+            datetime: record.scheduled_day.start_time.toISOString(),
+            start_time: record.scheduled_day.start_time,
+            end_time: record.scheduled_day.end_time,
             attendance_status: record.status?.toLowerCase() ?? null,
             clock_in_time: record.clock_in_time,
             clock_out_time: record.clock_out_time
