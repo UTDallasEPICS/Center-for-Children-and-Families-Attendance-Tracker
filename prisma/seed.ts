@@ -161,28 +161,6 @@ async function main() {
   const siteIds = [...new Set(INTERNS.map(intern => intern.siteId))]
   const weekdays = days.slice(1, 6) // Monday .. Friday
 
-  /** `scheduledDays[siteId][weekdayIndex]` */
-  const scheduledDays: Record<string, { id: string, start: Date, end: Date }[]> = {}
-
-  for (const siteId of siteIds) {
-    scheduledDays[siteId] = []
-
-    for (const [index, day] of weekdays.entries()) {
-      const id = `shift-seed-site${siteId}-day${index + 1}`
-      const start = at(day, SHIFT_START_HOUR)
-      const end = at(day, SHIFT_END_HOUR)
-
-      await prisma.scheduled_day.upsert({
-        where: { id },
-        update: { start_time: start, end_time: end, site_ID: siteId },
-        create: { id, start_time: start, end_time: end, site_ID: siteId },
-      })
-
-      scheduledDays[siteId]!.push({ id, start, end })
-    }
-  }
-  console.log(`created ${siteIds.length * weekdays.length} scheduled days`)
-
   // --- Attendance for every shift that has already started ---
   const now = new Date()
 
