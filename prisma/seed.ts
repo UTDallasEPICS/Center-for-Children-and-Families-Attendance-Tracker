@@ -1,9 +1,13 @@
 
 // seed.ts
 // Run this with: npx prisma db seed
-// Sets up baseline development data.
+// It sets up some baseline data so we're not starting from a completely empty
+// database every time we reset migrations during development.
+// Also resets REDCap test records (same as scripts/seed-redcap.ts --apply).
 
-import { PrismaClient, Attendance_status } from './models/generated/client'
+import 'dotenv/config'
+import { applyRedcapSeed } from '../scripts/seed-redcap'
+import { PrismaClient, Attendance_status } from '../prisma/generated/client'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 
 const adapter = new PrismaBetterSqlite3({
@@ -408,6 +412,8 @@ async function main() {
   })
 
   console.log('linked next shift for intern and site manager')
+
+  await applyRedcapSeed()
 
   console.log('done')
 }
