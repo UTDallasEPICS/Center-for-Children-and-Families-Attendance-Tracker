@@ -30,6 +30,7 @@ COPY --from=builder /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/prisma.config.ts ./
+COPY --from=builder /app/shared ./shared
 RUN npm i -g pnpm
 
 # Install Prisma without running any scripts to avoid running nuxt scripts
