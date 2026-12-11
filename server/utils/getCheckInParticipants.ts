@@ -1,24 +1,44 @@
-import {postToRedcap} from './redcap';
-export async function getCheckInParticipants(semester: number, location: number, week: number = 1) {
-    const fields = ["record_id", "sem", "chname_reg", "chlname_reg", "chdob_reg", "mphone_reg", "memail_reg", "childatt_checkin"];
-    const REG_EVENT = 'week_1_arm_1';
-    
+import { postToRedcap } from "./redcap"
+
+/** Registration fields (`sem`, `reg_site`) live on week 1 only. */
+const REGISTRATION_EVENT = "week_1_arm_1"
+
+export async function getCheckInParticipants(semester: number, location: number) {
+    const fields = [
+        "record_id",
+        "sem",
+        "reg_site",
+        "chname_reg",
+        "chlname_reg",
+        "chdob_reg",
+        "mphone_reg",
+        "memail_reg",
+        "childatt_checkin",
+    ]
+
     const redcapData = await postToRedcap({
         content: "record",
         action: "export",
         format: "json",
         type: "flat",
+        events: REGISTRATION_EVENT,
         fields: fields.join(","),
-        //semester filter logic, semesters are only attached to the first week
-        //Implement logic for the adding same time locations but different languages (eg. Praire View and Prairie View Spanish) to the same location filter. This will allow for the same location to be used for multiple languages.
         filterLogic: `[sem] = '${semester}' and [reg_site] = '${location}'`,
+        rawOrLabel: "raw",
         rawOrLabelHeaders: "raw",
         exportSurveyFields: "false",
         exportDataAccessGroups: "false",
         returnFormat: "json",
-    });
+    })
 
-    return (redcapData as any[]).filter((row) => Number(row.sem) === semester).map((row) => {
+    if (!Array.isArray(redcapData)) {
+        throw createError({
+            statusCode: 502,
+            statusMessage: "REDCap participant export returned an unexpected response",
+        })
+    }
+
+    return redcapData.filter((row) => Number(row.sem) === semester).map((row) => {
         return {
             recordId: String(row.record_id),
             sem: Number(row.sem),
