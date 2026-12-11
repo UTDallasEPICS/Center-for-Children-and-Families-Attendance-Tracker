@@ -47,9 +47,9 @@ export default defineEventHandler(async (event) => {
   let code = site.attendance_code
 
   if (!code || expired) {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    const chars = "0123456789"
 
-    code = Array.from({ length: 6 }, () =>
+    code = Array.from({ length: 4 }, () =>
       chars[Math.floor(Math.random() * chars.length)]
     ).join("")
 
