@@ -5,6 +5,7 @@ const props = defineProps<{
   current: SelectMenuItem
   items: SelectMenuItem[]
   widthClass?: string
+  placeHolder?: string
 }>()
 
 const emit = defineEmits<{
@@ -22,5 +23,7 @@ const selected = computed({
     v-model="selected"
     :items="items"
     :class="widthClass"
+    :placeholder="placeHolder"
+    :search-input="false"
   />
 </template>

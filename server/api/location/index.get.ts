@@ -1,42 +1,33 @@
 export default defineEventHandler(async (event) => {
-    const body = await readBody(event)
+  const query = getQuery(event)
+  console.log('[GET /api/locations] Raw query:', query)
 
-    //get all user
+  const search = typeof query.name === 'string' ? query.name.trim() : ''
+  console.log('[GET /api/locations] Parsed search filter:', search || '(none)')
 
-    async function getAll() {
-        const location = await prisma.location.findMany()
-    }
-
-    //find many that is filters by name
-    async function getAllFiltered(name: string) {
-        const location = await prisma.location.findMany({
-            where: {
-                location_name: { startsWith: name },
+  try {
+    const locations = await prisma.location.findMany({
+      where: search
+        ? {
+            location_name: {
+              startsWith: search,
+              mode: 'insensitive',
             },
-        })
-    }
-    //figure out filter logic
-    if (body) {
-    }
-    return await getAll()
-})
-
-/*
-
-export async function getAllFiltered(name: string){
-    const location = await prisma.location.findMany({
-        where: {  
-            location_name: {startsWith: name,}
-        }
-    });
-}
-
-//get specific user based on ID
-export async function findLocation(id: string){
-    const location = await prisma.location.findUnique({
-        where: {
-            location_ID: id,
-        },
+          }
+        : undefined,
+      orderBy: { location_name: 'asc' },
     })
-}
-*/
+
+    console.log(`[GET /api/locations] Found ${locations.length} location(s):`, locations)
+
+    return locations
+  } catch (error) {
+    console.error('[GET /api/locations] Error fetching locations:', error)
+
+    throw createError({
+      statusCode: 500,
+      statusMessage: 'Failed to fetch locations',
+      cause: error,
+    })
+  }
+})

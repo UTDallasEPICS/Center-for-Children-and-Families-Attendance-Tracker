@@ -1,3 +1,4 @@
+
 // seed.ts
 //   npx prisma db seed              upsert local rows, then wipe and reseed REDCap
 //   npx prisma db seed -- --reset   wipe every local table first, then seed local + REDCap
@@ -22,7 +23,10 @@ import { SITES } from '../shared/sites'
 import { pickNextShiftId } from '../shared/nextShift'
 import { currentWeek, weekDays } from '../shared/week'
 
-const adapter = new PrismaBetterSqlite3({ url: process.env['DATABASE_URL'] ?? 'file:./prisma/dev.db' })
+const adapter = new PrismaBetterSqlite3({
+  url: process.env['DATABASE_URL'] ?? 'file:./prisma/dev.db',
+})
+
 const prisma = new PrismaClient({ adapter })
 
 const RESET = process.argv.includes('--reset')
