@@ -25,9 +25,8 @@ export default defineEventHandler(async (event) => {
     const previous_shifts = []
     const future_shifts = []
 
-attendanceRecords.forEach((record) => {
-    const shiftTime = record.scheduled_day.start_time;
-})
+    attendanceRecords.forEach((record) => {
+        const shiftTime = record.scheduled_day.start_time.getTime()
 
         const shift = {
             datetime: record.scheduled_day.start_time.toISOString(),
