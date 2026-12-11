@@ -10,7 +10,9 @@
         "postinstall": "nuxt prepare",
         "typecheck": "nuxt typecheck",
         "lint": "eslint .",
-        "lint:fix": "eslint . --fix"
+        "lint:fix": "eslint . --fix",
+        "db:seed": "prisma db seed",
+        "db:reset": "prisma db seed -- --reset"
     },
     "dependencies": {
         "@fullcalendar/core": "^6.1.15",

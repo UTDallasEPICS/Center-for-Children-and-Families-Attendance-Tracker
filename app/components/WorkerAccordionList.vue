@@ -34,7 +34,7 @@ function activate(worker: Worker) {
 }
 
 /** Id of the row currently expanded, or `null` when all are collapsed. */
-const expandedId = ref<number | null>(null)
+const expandedId = ref<string | null>(null)
 
 function toggle(worker: Worker) {
   expandedId.value = expandedId.value === worker.id ? null : worker.id

@@ -1,31 +1,50 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Calendar, Filter } from 'lucide-vue-next'
-import type { Worker } from '@app-types/attendance'
+import type { RosterResponse, Site, Worker } from '@app-types/attendance'
+import type { WorkerFilterOption } from '~/components/WorkerFilter.vue'
 
 /**
  * Site Overview.
  *
- * One route, two layouts: the original mobile stack below `md`, and the
- * desktop two-column view at `md` and up (matching Navbar's existing
- * mobile/desktop split). Both read the same mock roster from
- * `app/utils/mockRoster.ts` until the Prisma/Nitro API lands.
+ * One route, two layouts: the mobile stack below `md`, and the desktop
+ * two-column view at `md` and up (matching Navbar's existing mobile/desktop
+ * split). Both render the same roster, fetched from the database for the
+ * current week.
+ *
+ * Sites are the one thing not read from the database — their source of truth
+ * is REDCap and syncing it is unsolved — so `/api/site` serves the same
+ * hardcoded branch list the participant check-in page uses.
  */
 
-const selectedSite = ref(SITES[0]!)
-const selectedFilter = ref(WORKER_FILTERS[0]!)
+const { data: sites } = await useFetch<Site[]>('/api/site', { default: () => [] })
+
+const selectedSiteId = ref(sites.value[0]?.id ?? '1')
+
+const selectedSite = computed(
+  () => sites.value.find(site => site.id === selectedSiteId.value) ?? sites.value[0],
+)
+
+const {
+  data: roster,
+  pending,
+  error,
+} = await useFetch<RosterResponse>(() => `/api/site/roster/${selectedSiteId.value}`, {
+  watch: [selectedSiteId],
+})
+
+const selectedFilter = ref<WorkerFilterOption>({ id: 'all', label: 'All Workers' })
 const searchQuery = ref('')
 
-const siteWorkers = computed(() =>
-  WORKERS.filter(worker => worker.siteId === selectedSite.value?.id),
-)
+/** The site's roster, mapped from the API shape to the row view model. */
+const siteWorkers = computed<Worker[]>(() => (roster.value?.workers ?? []).map(toWorker))
 
 const visibleWorkers = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
 
   return siteWorkers.value.filter((worker) => {
     const matchesFilter
-      = selectedFilter.value?.id === 'all' || worker.status === selectedFilter.value?.id
+      = selectedFilter.value.id === 'all' || worker.status === selectedFilter.value.id
     const matchesQuery
       = query === ''
         || worker.name.toLowerCase().includes(query)
@@ -35,7 +54,8 @@ const visibleWorkers = computed(() => {
   })
 })
 
-const totals = computed(() => rosterTotals(siteWorkers.value))
+/** Counts come from the API, so they cover the site rather than the filter. */
+const totals = computed(() => roster.value?.totals ?? { present: 0, late: 0, calledOff: 0, absent: 0 })
 
 /** `1 worker` rather than `1 workers`. */
 const workerCountLabel = computed(() =>
@@ -49,12 +69,25 @@ const today = new Date().toLocaleDateString('en-US', {
   year: 'numeric',
 })
 
+const emptyMessage = computed(() => {
+  if (pending.value) return 'Loading roster…'
+  if (error.value) return 'Could not load this site’s roster.'
+  if (siteWorkers.value.length === 0) return 'No shifts have been recorded at this site this week.'
+  return 'No workers match this filter.'
+})
+
 // Attendance check-in is owned by another team member and is not part of this
 // PR. Both rosters expose an `attendanceHistoryOpen` boolean saying the view
 // should open; until that view exists, the page acknowledges it with a banner
 // rather than navigating anywhere.
 const attendanceHistoryOpen = ref(false)
 const attendanceWorker = ref<Worker | null>(null)
+
+/** `Dropdown` works in `{ id, label }` items, so map to and from the id. */
+const siteItem = computed({
+  get: () => selectedSite.value ?? { id: '1', label: '' },
+  set: (item: Site) => { selectedSiteId.value = item.id },
+})
 </script>
 
 <template>
@@ -62,7 +95,7 @@ const attendanceWorker = ref<Worker | null>(null)
     <!-- Mobile layout -->
     <div class="md:hidden">
       <div class="flex justify-center px-4 py-3">
-        <Dropdown v-model:current="selectedSite" :items="SITES" width-class="w-56" />
+        <Dropdown v-model:current="siteItem" :items="sites" width-class="w-72" />
       </div>
 
       <div class="flex items-center gap-2 px-4" style="color: var(--color-text-sub-light);">
@@ -71,7 +104,7 @@ const attendanceWorker = ref<Worker | null>(null)
       </div>
 
       <div class="px-4 pt-3">
-        <CheckInCodeCard :code="selectedSite.code" />
+        <CheckInCodeCard :site-id="selectedSiteId" />
       </div>
 
       <div class="flex gap-2 px-4 py-4">
@@ -93,18 +126,14 @@ const attendanceWorker = ref<Worker | null>(null)
         style="color: var(--color-text-sub-light);"
       >
         <Filter class="h-4 w-4 shrink-0" />
-        <Dropdown
-          v-model:current="selectedFilter"
-          :items="WORKER_FILTERS"
-          width-class="flex-1 min-w-0"
-        />
+        <WorkerFilter v-model="selectedFilter" width-class="flex-1 min-w-0" />
         <span class="shrink-0 text-sm">{{ workerCountLabel }}</span>
       </div>
 
       <WorkerAccordionList
         v-model:attendance-history-open="attendanceHistoryOpen"
         :workers="visibleWorkers"
-        empty-message="No workers match this filter."
+        :empty-message="emptyMessage"
         @view-attendance="attendanceWorker = $event"
       />
     </div>
@@ -120,16 +149,17 @@ const attendanceWorker = ref<Worker | null>(null)
               @search="searchQuery = $event"
             />
           </div>
-          <Dropdown v-model:current="selectedFilter" :items="WORKER_FILTERS" width-class="w-48" />
-          <Dropdown v-model:current="selectedSite" :items="SITES" width-class="w-48" />
+          <WorkerFilter v-model="selectedFilter" width-class="w-48" />
+          <Dropdown v-model:current="siteItem" :items="sites" width-class="w-64" />
           <span class="whitespace-nowrap text-sm" style="color: var(--color-text-sub-light);">
-            {{ visibleWorkers.length }} Workers
+            {{ workerCountLabel }}
           </span>
         </div>
 
         <WorkerTable
           v-model:attendance-history-open="attendanceHistoryOpen"
           :workers="visibleWorkers"
+          :empty-message="emptyMessage"
           @row-click="attendanceWorker = $event"
         />
       </section>
@@ -143,7 +173,7 @@ const attendanceWorker = ref<Worker | null>(null)
           <StatTile :count="totals.absent" label="Absent" tone="absent" centered />
         </div>
 
-        <CheckInCodeCard :code="selectedSite.code" />
+        <CheckInCodeCard :site-id="selectedSiteId" />
       </aside>
     </div>
 

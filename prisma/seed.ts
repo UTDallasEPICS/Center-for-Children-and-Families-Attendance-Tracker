@@ -1,311 +1,282 @@
 // seed.ts
-// Run this with: npx prisma db seed
-// It sets up some baseline data so we're not starting from a completely empty
-// database every time we reset migrations during development.
+//   npx prisma db seed              add/update the seeded rows, leave everything else
+//   npx prisma db seed -- --reset   wipe every table first, then seed from scratch
+//   pnpm db:seed / pnpm db:reset    the same two, as package scripts
+//
+// Everything here is anchored to the CURRENT week (Sunday-Saturday), so the
+// Site Manager page always has this week's shifts to report on no matter when
+// the seed is run. Nothing is hardcoded to a fixed calendar range.
 
 import { PrismaClient, Attendance_status } from '../prisma/generated/client'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
+import { SITES } from '../shared/sites'
+import { currentWeek, weekDays } from '../shared/week'
 
 const adapter = new PrismaBetterSqlite3({ url: process.env['DATABASE_URL'] ?? 'file:./prisma/dev.db' })
 const prisma = new PrismaClient({ adapter })
 
+const RESET = process.argv.includes('--reset')
+
+/** Shifts run 9 AM - 12 PM local time. */
+const SHIFT_START_HOUR = 9
+const SHIFT_END_HOUR = 12
+
+/**
+ * One character per weekday, Monday first:
+ *   P on time   L late   C called off   A absent   V covering someone's shift
+ *
+ * Patterns are what give the roster a spread of attendance rates and statuses
+ * to render; they are not tied to any particular date.
+ */
+interface InternSeed {
+  id: string
+  name: string
+  email: string
+  phone: string
+  siteId: string
+  pattern: string
+}
+
+const INTERNS: InternSeed[] = [
+  // Site 1 — a full roster, every status represented today (the last elapsed day)
+  { id: 'intern-seed-001', name: 'Jane Doe', email: 'jane.doe@utdallas.edu', phone: '555-100-0001', siteId: '1', pattern: 'PPCPP' },
+  { id: 'intern-seed-002', name: 'John Smith', email: 'john.smith@utdallas.edu', phone: '555-100-0002', siteId: '1', pattern: 'PVPPP' },
+  { id: 'intern-seed-003', name: 'Marcus Lee', email: 'marcus.lee@utdallas.edu', phone: '555-100-0003', siteId: '1', pattern: 'ALPAA' },
+  { id: 'intern-seed-004', name: 'Caleb Beeson', email: 'caleb.beeson@utdallas.edu', phone: '555-100-0004', siteId: '1', pattern: 'PLPLL' },
+  { id: 'intern-seed-005', name: 'Chase Gibson', email: 'chase.gibson@utdallas.edu', phone: '555-100-0005', siteId: '1', pattern: 'PPACC' },
+  { id: 'intern-seed-006', name: 'Hannah Kim', email: 'hannah.kim@utdallas.edu', phone: '555-100-0006', siteId: '1', pattern: 'PPPLP' },
+  { id: 'intern-seed-007', name: 'Omar Haddad', email: 'omar.haddad@utdallas.edu', phone: '555-100-0007', siteId: '1', pattern: 'PPPPL' },
+  { id: 'intern-seed-008', name: 'Sam Ma', email: 'sam.ma@utdallas.edu', phone: '555-100-0008', siteId: '1', pattern: 'PPPPP' },
+  { id: 'intern-seed-009', name: 'Priya Shah', email: 'priya.shah@utdallas.edu', phone: '555-100-0009', siteId: '1', pattern: 'PPPPP' },
+  { id: 'intern-seed-010', name: 'Diego Alvarez', email: 'diego.alvarez@utdallas.edu', phone: '555-100-0010', siteId: '1', pattern: 'PPPPP' },
+
+  // Site 2 — smaller roster, so switching the dropdown visibly changes the page
+  { id: 'intern-seed-011', name: 'Ava Nguyen', email: 'ava.nguyen@utdallas.edu', phone: '555-100-0011', siteId: '2', pattern: 'PPPLP' },
+  { id: 'intern-seed-012', name: 'Noah Patel', email: 'noah.patel@utdallas.edu', phone: '555-100-0012', siteId: '2', pattern: 'CPPPA' },
+  { id: 'intern-seed-013', name: 'Maya Brooks', email: 'maya.brooks@utdallas.edu', phone: '555-100-0013', siteId: '2', pattern: 'PPPPP' },
+  { id: 'intern-seed-014', name: 'Eli Carter', email: 'eli.carter@utdallas.edu', phone: '555-100-0014', siteId: '2', pattern: 'LLPPA' },
+
+  // Site 3 — three interns
+  { id: 'intern-seed-015', name: 'Zoe Martin', email: 'zoe.martin@utdallas.edu', phone: '555-100-0015', siteId: '3', pattern: 'PPPPP' },
+  { id: 'intern-seed-016', name: 'Liam Osei', email: 'liam.osei@utdallas.edu', phone: '555-100-0016', siteId: '3', pattern: 'PAPLP' },
+  { id: 'intern-seed-017', name: 'Ruby Flores', email: 'ruby.flores@utdallas.edu', phone: '555-100-0017', siteId: '3', pattern: 'PPCPP' },
+]
+
+/** The site manager account, drawn from the interns above. */
+const SITE_MANAGER_INTERN_ID = 'intern-seed-002'
+
+function at(day: Date, hour: number, minute = 0): Date {
+  const d = new Date(day)
+  d.setHours(hour, minute, 0, 0)
+  return d
+}
+
+/** Delete every row, children first, so a reseed starts from nothing. */
+async function reset() {
+  await prisma.attendance.deleteMany()
+  await prisma.intern.updateMany({ data: { next_shift_ID: null } })
+  await prisma.shift_Request.deleteMany()
+  await prisma.scheduled_day.deleteMany()
+  await prisma.site_Manager.deleteMany()
+  await prisma.intern.deleteMany()
+  await prisma.location.deleteMany()
+  await prisma.admin.deleteMany()
+  console.log('reset: all tables emptied')
+}
+
 async function main() {
+  if (RESET) await reset()
+
+  const week = currentWeek()
+  const days = weekDays(week)
+  console.log(`seeding week ${week.start.toDateString()} - ${week.end.toDateString()}`)
+
   // --- Admin ---
-  // Just one admin account for now, enough to test the admin-only pages
-  const admin = await prisma.admin.upsert({
+  await prisma.admin.upsert({
     where: { id: 'admin-seed-001' },
     update: {},
-    create: {
-      id: 'admin-seed-001',
-      name: 'Admin User',
-      email: 'admin@utdallas.edu',
-    },
+    create: { id: 'admin-seed-001', name: 'Admin User', email: 'admin@utdallas.edu' },
   })
-  console.log('created admin:', admin.email)
 
-  // --- Location ---
-  // One real-ish site so the location dropdown and site overview page have something to show
-  const location = await prisma.location.upsert({
-    where: { id: 'location-seed-001' },
-    update: {},
-    create: {
-      id: 'location-seed-001',
-      location_name: 'UTD Play With Me - Site A',
-      address: '800 W Campbell Rd, Richardson, TX 75080',
-      // no active attendance code by default, the site manager would generate one
-      attendance_code: null,
-      code_expires_at: null,
-    },
-  })
-  console.log('created location:', location.location_name)
+  // --- Locations ---
+  // Ids come from shared/sites.ts, the hardcoded REDCap branch list, so a
+  // seeded location and a future synced one are the same row.
+  for (const site of SITES) {
+    await prisma.location.upsert({
+      where: { id: site.id },
+      update: { location_name: site.label, address: site.address },
+      create: {
+        id: site.id,
+        location_name: site.label,
+        address: site.address,
+        attendance_code: null,
+        code_expires_at: null,
+      },
+    })
+  }
+  console.log(`created ${SITES.length} locations`)
 
-  // --- Regular intern ---
-  const intern = await prisma.intern.upsert({
-    where: { id: 'intern-seed-001' },
-    update: {},
-    create: {
-      id: 'intern-seed-001',
-      user_name: 'Jane Doe',
-      user_email: 'jane.doe@utdallas.edu',
-      user_phone: '555-100-0001',
-    },
-  })
-  console.log('created intern:', intern.user_name)
+  // --- Interns ---
+  for (const seed of INTERNS) {
+    await prisma.intern.upsert({
+      where: { id: seed.id },
+      update: { user_name: seed.name, user_email: seed.email, user_phone: seed.phone },
+      create: {
+        id: seed.id,
+        user_name: seed.name,
+        user_email: seed.email,
+        user_phone: seed.phone,
+      },
+    })
+  }
+  console.log(`created ${INTERNS.length} interns`)
 
   // --- Site manager ---
-  // Site managers are also interns in the schema — they get an intern record first,
-  // then a separate Site_Manager record that links them to a location
-  const managerIntern = await prisma.intern.upsert({
-    where: { id: 'intern-seed-002' },
-    update: {},
-    create: {
-      id: 'intern-seed-002',
-      user_name: 'John Smith',
-      user_email: 'john.smith@utdallas.edu',
-      user_phone: '555-100-0002',
-    },
-  })
-
   await prisma.site_Manager.upsert({
     where: { id: 'manager-seed-001' },
     update: {},
     create: {
       id: 'manager-seed-001',
-      intern_ID: managerIntern.id,
-      locations: {
-        connect: { id: location.id },
-      },
+      intern_ID: SITE_MANAGER_INTERN_ID,
+      locations: { connect: SITES.slice(0, 3).map(site => ({ id: site.id })) },
     },
   })
-  console.log('created site manager:', managerIntern.user_name)
+  console.log('created site manager')
 
-  // --- Scheduled days ---
-  // We need a spread of past shifts to attach attendance records to,
-  // plus one upcoming shift so next_shift_ID has somewhere to point.
-  // Shifts run 9 AM - 12 PM CDT (15:00-18:00 UTC).
+  // --- Scheduled days: Monday-Friday of this week, one shift per site ---
+  const siteIds = [...new Set(INTERNS.map(intern => intern.siteId))]
+  const weekdays = days.slice(1, 6) // Monday .. Friday
+
+  /** `scheduledDays[siteId][weekdayIndex]` */
+  const scheduledDays: Record<string, { id: string, start: Date, end: Date }[]> = {}
+
+  for (const siteId of siteIds) {
+    scheduledDays[siteId] = []
+
+    for (const [index, day] of weekdays.entries()) {
+      const id = `shift-seed-site${siteId}-day${index + 1}`
+      const start = at(day, SHIFT_START_HOUR)
+      const end = at(day, SHIFT_END_HOUR)
+
+      await prisma.scheduled_day.upsert({
+        where: { id },
+        update: { start_time: start, end_time: end, site_ID: siteId },
+        create: { id, start_time: start, end_time: end, site_ID: siteId },
+      })
+
+      scheduledDays[siteId]!.push({ id, start, end })
+    }
+  }
+  console.log(`created ${siteIds.length * weekdays.length} scheduled days`)
+
+  // --- Attendance for every shift that has already started ---
   const now = new Date()
+  let attendanceCount = 0
 
-  const daysAgo = (n: number) => {
-    const d = new Date(now)
-    d.setDate(d.getDate() - n)
-    return d
-  }
+  for (const seed of INTERNS) {
+    const shifts = scheduledDays[seed.siteId] ?? []
 
-  const daysAhead = (n: number) => {
-    const d = new Date(now)
-    d.setDate(d.getDate() + n)
-    return d
-  }
+    for (const [index, shift] of shifts.entries()) {
+      if (shift.start > now) continue // the shift has not happened yet
 
-  const shiftStart = (base: Date) => {
-    const d = new Date(base)
-    d.setUTCHours(15, 0, 0, 0)
-    return d
-  }
+      const code = seed.pattern[index % seed.pattern.length] ?? 'P'
+      const id = `att-${seed.id}-day${index + 1}`
 
-  const shiftEnd = (base: Date) => {
-    const d = new Date(base)
-    d.setUTCHours(18, 0, 0, 0)
-    return d
-  }
+      let status: Attendance_status = Attendance_status.PRESENT
+      let clockIn: Date | null = at(shift.start, SHIFT_START_HOUR, -2)
+      let clockOut: Date | null = shift.end
 
-  // one shift per attendance status we need to cover, plus an upcoming one
-  const shiftDates = [
-    daysAgo(28),  // will be ABSENT
-    daysAgo(21),  // will be CALLED_OFF
-    daysAgo(14),  // will be PRESENT
-    daysAgo(7),   // will be used for the fulfilled shift swap
-    daysAhead(7), // upcoming shift
-  ]
+      if (code === 'L') {
+        // Late is not a database status — it is a clock-in after the shift
+        // started, and the API derives it from these two timestamps.
+        clockIn = at(shift.start, SHIFT_START_HOUR, 14)
+      }
+      else if (code === 'C') {
+        status = Attendance_status.CALLED_OFF
+        clockIn = null
+        clockOut = null
+      }
+      else if (code === 'A') {
+        status = Attendance_status.ABSENT
+        clockIn = null
+        clockOut = null
+      }
+      else if (code === 'V') {
+        status = Attendance_status.COVERING_SHIFT
+      }
 
-  const scheduledDays = await Promise.all(
-    shiftDates.map((base, i) =>
-      prisma.scheduled_day.upsert({
-        where: { id: `shift-seed-00${i + 1}` },
-        update: {},
+      await prisma.attendance.upsert({
+        where: { id },
+        update: { status, clock_in_time: clockIn, clock_out_time: clockOut },
         create: {
-          id: `shift-seed-00${i + 1}`,
-          start_time: shiftStart(base),
-          end_time: shiftEnd(base),
-          site_ID: location.id,
+          id,
+          status,
+          clock_in_time: clockIn,
+          clock_out_time: clockOut,
+          internID: seed.id,
+          shift_ID: shift.id,
         },
       })
-    )
-  )
-  console.log('created scheduled days:', scheduledDays.length)
+      attendanceCount++
+    }
+  }
+  console.log(`created ${attendanceCount} attendance records`)
 
-  // --- Intern attendance history ---
-  // Need all four statuses represented so we can test every branch in the UI
-  const internAttendanceRecords = [
-    {
-      id: 'att-intern-001',
-      shiftIdx: 0,
-      status: Attendance_status.ABSENT,
-      clock_in_time: null,
-      clock_out_time: null,
-    },
-    {
-      id: 'att-intern-002',
-      shiftIdx: 1,
-      status: Attendance_status.CALLED_OFF,
-      clock_in_time: null,
-      clock_out_time: null,
-    },
-    {
-      id: 'att-intern-003',
-      shiftIdx: 2,
-      status: Attendance_status.PRESENT,
-      clock_in_time: shiftStart(shiftDates[2]),
-      clock_out_time: shiftEnd(shiftDates[2]),
-    },
-    // COVERING_SHIFT gets added below alongside the fulfilled shift request
-  ]
+  // --- Shift requests ---
+  // One fulfilled (Jane called off Tuesday, John covered it) and one pending,
+  // so the swap flow has data on both sides.
+  const site1 = scheduledDays['1'] ?? []
+  const tuesday = site1[1]
+  const upcoming = site1.find(shift => shift.start > now) ?? site1[site1.length - 1]
 
-  for (const rec of internAttendanceRecords) {
-    await prisma.attendance.upsert({
-      where: { id: rec.id },
+  if (tuesday) {
+    const fulfilled = await prisma.shift_Request.upsert({
+      where: { id: 'shift-req-fulfilled-001' },
       update: {},
       create: {
-        id: rec.id,
-        status: rec.status,
-        clock_in_time: rec.clock_in_time,
-        clock_out_time: rec.clock_out_time,
-        internID: intern.id,
-        shift_ID: scheduledDays[rec.shiftIdx].id,
+        id: 'shift-req-fulfilled-001',
+        reason: "Doctor's appointment, can't make it",
+        created_by_ID: 'intern-seed-001',
+        picked_up_by_ID: 'intern-seed-002',
+      },
+    })
+
+    await prisma.attendance.updateMany({
+      where: { id: 'att-intern-seed-001-day2' },
+      data: { shift_request_ID: fulfilled.id, status: Attendance_status.CALLED_OFF, clock_in_time: null, clock_out_time: null },
+    })
+    await prisma.attendance.updateMany({
+      where: { id: 'att-intern-seed-002-day2' },
+      data: { shift_request_ID: fulfilled.id, status: Attendance_status.COVERING_SHIFT },
+    })
+  }
+
+  if (upcoming) {
+    await prisma.shift_Request.upsert({
+      where: { id: 'shift-req-pending-001' },
+      update: {},
+      create: {
+        id: 'shift-req-pending-001',
+        reason: 'Family event conflict',
+        created_by_ID: 'intern-seed-001',
+        picked_up_by_ID: null,
       },
     })
   }
-  console.log('created intern attendance history')
-
-  // --- Site manager attendance history ---
-  // Same idea — cover all four statuses for the manager too
-  const managerAttendanceRecords = [
-    {
-      id: 'att-mgr-001',
-      shiftIdx: 0,
-      status: Attendance_status.ABSENT,
-      clock_in_time: null,
-      clock_out_time: null,
-    },
-    {
-      id: 'att-mgr-002',
-      shiftIdx: 1,
-      status: Attendance_status.CALLED_OFF,
-      clock_in_time: null,
-      clock_out_time: null,
-    },
-    {
-      id: 'att-mgr-003',
-      shiftIdx: 2,
-      status: Attendance_status.PRESENT,
-      clock_in_time: shiftStart(shiftDates[2]),
-      clock_out_time: shiftEnd(shiftDates[2]),
-    },
-    // COVERING_SHIFT added below with the fulfilled request
-  ]
-
-  for (const rec of managerAttendanceRecords) {
-    await prisma.attendance.upsert({
-      where: { id: rec.id },
-      update: {},
-      create: {
-        id: rec.id,
-        status: rec.status,
-        clock_in_time: rec.clock_in_time,
-        clock_out_time: rec.clock_out_time,
-        internID: managerIntern.id,
-        shift_ID: scheduledDays[rec.shiftIdx].id,
-      },
-    })
-  }
-  console.log('created site manager attendance history')
-
-  // --- Fulfilled shift request ---
-  // Jane had a shift 7 days ago and asked someone to cover it.
-  // John picked it up, so his attendance shows COVERING_SHIFT and Jane's shows CALLED_OFF.
-  const fulfilledRequest = await prisma.shift_Request.upsert({
-    where: { id: 'shift-req-fulfilled-001' },
-    update: {},
-    create: {
-      id: 'shift-req-fulfilled-001',
-      reason: "Doctor's appointment, can't make it",
-      created_by_ID: intern.id,
-      picked_up_by_ID: managerIntern.id,
-    },
-  })
-
-  // Jane's side of the swap — she called off
-  await prisma.attendance.upsert({
-    where: { id: 'att-intern-004' },
-    update: {},
-    create: {
-      id: 'att-intern-004',
-      status: Attendance_status.CALLED_OFF,
-      clock_in_time: null,
-      clock_out_time: null,
-      internID: intern.id,
-      shift_ID: scheduledDays[3].id,
-      shift_request_ID: fulfilledRequest.id,
-    },
-  })
-
-  // John's side — he covered the shift
-  await prisma.attendance.upsert({
-    where: { id: 'att-mgr-004' },
-    update: {},
-    create: {
-      id: 'att-mgr-004',
-      status: Attendance_status.COVERING_SHIFT,
-      clock_in_time: shiftStart(shiftDates[3]),
-      clock_out_time: shiftEnd(shiftDates[3]),
-      internID: managerIntern.id,
-      shift_ID: scheduledDays[3].id,
-      shift_request_ID: fulfilledRequest.id,
-    },
-  })
-  console.log('created fulfilled shift request')
-
-  // --- Pending shift request ---
-  // Jane also wants someone to cover her upcoming shift but nobody has taken it yet.
-  // picked_up_by_ID stays null until another intern claims it.
-  const pendingRequest = await prisma.shift_Request.upsert({
-    where: { id: 'shift-req-pending-001' },
-    update: {},
-    create: {
-      id: 'shift-req-pending-001',
-      reason: 'Family event conflict',
-      created_by_ID: intern.id,
-      picked_up_by_ID: null,
-    },
-  })
-
-  await prisma.attendance.upsert({
-    where: { id: 'att-intern-005' },
-    update: {},
-    create: {
-      id: 'att-intern-005',
-      status: Attendance_status.ABSENT,
-      clock_in_time: null,
-      clock_out_time: null,
-      internID: intern.id,
-      shift_ID: scheduledDays[4].id,
-      shift_request_ID: pendingRequest.id,
-    },
-  })
-  console.log('created pending shift request')
+  console.log('created shift requests')
 
   // --- Next shift pointers ---
-  // Point both users at the upcoming shift so the dashboard has something to display
-  await prisma.intern.update({
-    where: { id: intern.id },
-    data: { next_shift_ID: scheduledDays[4].id },
-  })
+  for (const seed of INTERNS) {
+    const shifts = scheduledDays[seed.siteId] ?? []
+    const next = shifts.find(shift => shift.start > now) ?? shifts[0]
+    if (!next) continue
 
-  await prisma.intern.update({
-    where: { id: managerIntern.id },
-    data: { next_shift_ID: scheduledDays[4].id },
-  })
-  console.log('linked next shift for intern and site manager')
+    await prisma.intern.update({
+      where: { id: seed.id },
+      data: { next_shift_ID: next.id },
+    })
+  }
+  console.log('linked next shifts')
 
   console.log('done')
 }
@@ -319,4 +290,3 @@ main()
     await prisma.$disconnect()
     process.exit(1)
   })
-  //new text so i can recommit the changes

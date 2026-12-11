@@ -196,9 +196,43 @@ Colour key for `AttendanceStrip`'s detailed variant. Takes no props — it reads
 
 ## CheckInCodeCard
 
-The daily check-in code block from the Site Overview right rail: a button that reveals the site's code as a row of large tiles. The code stays hidden until a site manager asks for it.
+Button that fetches the site's daily check-in code from `GET /api/site/code/[site_id]` and reveals it as a row of tiles. The code is generated and stored server-side and reused until it expires at the end of the current shift. It is fetched only when a manager asks for it, so it is not left on screen for passers-by. Changing site clears it.
 
 ### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `siteId` | `string` | yes | The site to fetch a code for |
+| `label` | `string` | no | Button caption. Default `Show Daily Check-In Code` |
+
+### Example
+
+```vue
+<CheckInCodeCard :site-id="selectedSiteId" />
+```
+
+---
+
+## WorkerFilter
+
+The roster's status filter: All Workers / Present / Late / Called Off / Absent. The options are a fixed property of the control, so they live in the component rather than in a data module. Wraps `Dropdown`.
+
+### Props
+
+| Prop | Type | Required | Description |
+|------|------|----------|-------------|
+| `modelValue` | `WorkerFilterOption` | no | Selected option (`v-model`). Defaults to All Workers |
+| `widthClass` | `string` | no | Passed through to `Dropdown` |
+
+### Example
+
+```vue
+<WorkerFilter v-model="selectedFilter" width-class="w-48" />
+```
+
+---
+
+## Props
 
 | Prop | Type | Required | Description |
 |------|------|----------|-------------|
@@ -348,3 +382,19 @@ Page scrolling is locked while open, and restored on close or unmount.
   <!-- sheet contents -->
 </FullScreenPopup>
 ```
+
+## Data flow
+
+The Site Manager page reads everything from the database:
+
+| Source | What it serves |
+|---|---|
+| `GET /api/site` | The site dropdown. The one hardcoded list — sites come from REDCap and syncing them is unsolved, so this serves `shared/sites.ts`, the same branch list the participant check-in page uses. Its ids are also `Location.id`. |
+| `GET /api/site/roster/[site_id]` | The roster, the four stat counts and the reporting week. Always the current week, Sunday–Saturday, derived from "now". |
+| `GET /api/site/code/[site_id]` | The daily check-in code. |
+
+`app/utils/roster.ts` maps the API response (`RosterWorker`, ISO timestamps, no labels) to the `Worker` view model the components render, which is where initials, avatar colours, date formats and captions are decided. `app/utils/attendance.ts` maps a status to its colour tokens.
+
+`late` is not a database status: `server/utils/roster.ts` derives it by comparing a clock-in against the scheduled start, and `COVERING_SHIFT` reads as present.
+
+Seed the database with `pnpm db:seed`, or `pnpm db:reset` to empty every table first. Both seed shifts for the current week, so the page always has data to show.
