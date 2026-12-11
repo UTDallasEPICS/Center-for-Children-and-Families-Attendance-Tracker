@@ -42,7 +42,10 @@ export default defineEventHandler(async (event) => {
         } else {
             future_shifts.push(shift)
         }
+
     })
+    
+
 
     return {
         attendance_history: {
@@ -51,3 +54,4 @@ export default defineEventHandler(async (event) => {
         }
     }
 })
+
