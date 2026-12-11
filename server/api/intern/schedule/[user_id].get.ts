@@ -43,8 +43,8 @@ attendanceRecords.forEach((record) => {
         } else {
             future_shifts.push(shift)
         }
-    })
 
+        
     return {
         attendance_history: {
             previous_shifts,
