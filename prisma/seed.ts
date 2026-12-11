@@ -14,7 +14,6 @@ const prisma = new PrismaClient({ adapter })
 
 async function main() {
   // --- Admin ---
-  // Just one admin account for now, enough to test the admin-only pages
   const admin = await prisma.admin.upsert({
     where: { id: 'admin-seed-001' },
     update: {},
@@ -27,7 +26,6 @@ async function main() {
   console.log('created admin:', admin.email)
 
   // --- Location ---
-  // One real-ish site so the location dropdown and site overview page have something to show
   const location = await prisma.location.upsert({
     where: { id: 'location-seed-001' },
     update: {},
@@ -35,7 +33,6 @@ async function main() {
       id: 'location-seed-001',
       location_name: 'UTD Play With Me - Site A',
       address: '800 W Campbell Rd, Richardson, TX 75080',
-      // no active attendance code by default, the site manager would generate one
       attendance_code: null,
       code_expires_at: null,
     },
@@ -56,8 +53,6 @@ async function main() {
   console.log('created intern:', intern.user_name)
 
   // --- Site manager ---
-  // Site managers are also interns in the schema — they get an intern record first,
-  // then a separate Site_Manager record that links them to a location
   const managerIntern = await prisma.intern.upsert({
     where: { id: 'intern-seed-002' },
     update: {},
@@ -82,10 +77,83 @@ async function main() {
   })
   console.log('created site manager:', managerIntern.user_name)
 
+  // --- Additional interns ---
+  // 10 additional interns for testing the intern directory and other pages.
+  const additionalInterns = [
+    {
+      id: 'intern-seed-003',
+      user_name: 'Emily Johnson',
+      user_email: 'emily.johnson@utdallas.edu',
+      user_phone: '555-100-0003',
+    },
+    {
+      id: 'intern-seed-004',
+      user_name: 'Michael Brown',
+      user_email: 'michael.brown@utdallas.edu',
+      user_phone: '555-100-0004',
+    },
+    {
+      id: 'intern-seed-005',
+      user_name: 'Sarah Davis',
+      user_email: 'sarah.davis@utdallas.edu',
+      user_phone: '555-100-0005',
+    },
+    {
+      id: 'intern-seed-006',
+      user_name: 'David Wilson',
+      user_email: 'david.wilson@utdallas.edu',
+      user_phone: '555-100-0006',
+    },
+    {
+      id: 'intern-seed-007',
+      user_name: 'Jessica Martinez',
+      user_email: 'jessica.martinez@utdallas.edu',
+      user_phone: '555-100-0007',
+    },
+    {
+      id: 'intern-seed-008',
+      user_name: 'Daniel Anderson',
+      user_email: 'daniel.anderson@utdallas.edu',
+      user_phone: '555-100-0008',
+    },
+    {
+      id: 'intern-seed-009',
+      user_name: 'Ashley Taylor',
+      user_email: 'ashley.taylor@utdallas.edu',
+      user_phone: '555-100-0009',
+    },
+    {
+      id: 'intern-seed-010',
+      user_name: 'Matthew Thomas',
+      user_email: 'matthew.thomas@utdallas.edu',
+      user_phone: '555-100-0010',
+    },
+    {
+      id: 'intern-seed-011',
+      user_name: 'Olivia Garcia',
+      user_email: 'olivia.garcia@utdallas.edu',
+      user_phone: '555-100-0011',
+    },
+    {
+      id: 'intern-seed-012',
+      user_name: 'James Martinez',
+      user_email: 'james.martinez@utdallas.edu',
+      user_phone: '555-100-0012',
+    },
+  ]
+
+  for (const newIntern of additionalInterns) {
+    await prisma.intern.upsert({
+      where: { id: newIntern.id },
+      update: {},
+      create: newIntern,
+    })
+  }
+
+  console.log('created additional interns:', additionalInterns.length)
+
   // --- Scheduled days ---
-  // We need a spread of past shifts to attach attendance records to,
-  // plus one upcoming shift so next_shift_ID has somewhere to point.
-  // Shifts run 9 AM - 12 PM CDT (15:00-18:00 UTC).
+  // Standard shifts run 9 AM - 12 PM CST (15:00-18:00 UTC).
   const now = new Date()
 
   const daysAgo = (n: number) => {
@@ -100,25 +168,24 @@ async function main() {
     return d
   }
 
-  const shiftStart = (base: Date) => {
+  const shiftStart = (base: Date, utcHour = 15) => {
     const d = new Date(base)
-    d.setUTCHours(15, 0, 0, 0)
+    d.setUTCHours(utcHour, 0, 0, 0)
     return d
   }
 
-  const shiftEnd = (base: Date) => {
+  const shiftEnd = (base: Date, utcHour = 18) => {
     const d = new Date(base)
-    d.setUTCHours(18, 0, 0, 0)
+    d.setUTCHours(utcHour, 0, 0, 0)
     return d
   }
 
-  // one shift per attendance status we need to cover, plus an upcoming one
   const shiftDates = [
-    daysAgo(28),  // will be ABSENT
-    daysAgo(21),  // will be CALLED_OFF
-    daysAgo(14),  // will be PRESENT
-    daysAgo(7),   // will be used for the fulfilled shift swap
-    daysAhead(7), // upcoming shift
+    daysAgo(28),
+    daysAgo(21),
+    daysAgo(14),
+    daysAgo(7),
+    daysAhead(7),
   ]
 
   const scheduledDays = await Promise.all(
@@ -135,10 +202,24 @@ async function main() {
       })
     )
   )
+
+  // Dedicated shift on December 20, 2026 from 9:00 AM - 11:00 AM CST (15:00-17:00 UTC).
+  const dec20Base = new Date(Date.UTC(2026, 11, 20))
+  const dec20Shift = await prisma.scheduled_day.upsert({
+    where: { id: 'shift-seed-dec20-001' },
+    update: {},
+    create: {
+      id: 'shift-seed-dec20-001',
+      start_time: shiftStart(dec20Base, 15),
+      end_time: shiftEnd(dec20Base, 17),
+      site_ID: location.id,
+    },
+  })
+  scheduledDays.push(dec20Shift)
+
   console.log('created scheduled days:', scheduledDays.length)
 
   // --- Intern attendance history ---
-  // Need all four statuses represented so we can test every branch in the UI
   const internAttendanceRecords = [
     {
       id: 'att-intern-001',
@@ -161,7 +242,6 @@ async function main() {
       clock_in_time: shiftStart(shiftDates[2]),
       clock_out_time: shiftEnd(shiftDates[2]),
     },
-    // COVERING_SHIFT gets added below alongside the fulfilled shift request
   ]
 
   for (const rec of internAttendanceRecords) {
@@ -181,7 +261,6 @@ async function main() {
   console.log('created intern attendance history')
 
   // --- Site manager attendance history ---
-  // Same idea — cover all four statuses for the manager too
   const managerAttendanceRecords = [
     {
       id: 'att-mgr-001',
@@ -204,7 +283,6 @@ async function main() {
       clock_in_time: shiftStart(shiftDates[2]),
       clock_out_time: shiftEnd(shiftDates[2]),
     },
-    // COVERING_SHIFT added below with the fulfilled request
   ]
 
   for (const rec of managerAttendanceRecords) {
@@ -224,8 +302,6 @@ async function main() {
   console.log('created site manager attendance history')
 
   // --- Fulfilled shift request ---
-  // Jane had a shift 7 days ago and asked someone to cover it.
-  // John picked it up, so his attendance shows COVERING_SHIFT and Jane's shows CALLED_OFF.
   const fulfilledRequest = await prisma.shift_Request.upsert({
     where: { id: 'shift-req-fulfilled-001' },
     update: {},
@@ -237,7 +313,6 @@ async function main() {
     },
   })
 
-  // Jane's side of the swap — she called off
   await prisma.attendance.upsert({
     where: { id: 'att-intern-004' },
     update: {},
@@ -252,7 +327,6 @@ async function main() {
     },
   })
 
-  // John's side — he covered the shift
   await prisma.attendance.upsert({
     where: { id: 'att-mgr-004' },
     update: {},
@@ -269,8 +343,6 @@ async function main() {
   console.log('created fulfilled shift request')
 
   // --- Pending shift request ---
-  // Jane also wants someone to cover her upcoming shift but nobody has taken it yet.
-  // picked_up_by_ID stays null until another intern claims it.
   const pendingRequest = await prisma.shift_Request.upsert({
     where: { id: 'shift-req-pending-001' },
     update: {},
@@ -298,15 +370,20 @@ async function main() {
   console.log('created pending shift request')
 
   // --- Next shift pointers ---
-  // Point both users at the upcoming shift so the dashboard has something to display
+  const upcomingShifts = scheduledDays
+    .filter((shift) => shift.start_time > now)
+    .sort((a, b) => a.start_time.getTime() - b.start_time.getTime())
+
+  const nextShift = upcomingShifts[0] ?? null
+
   await prisma.intern.update({
     where: { id: intern.id },
-    data: { next_shift_ID: scheduledDays[4].id },
+    data: { next_shift_ID: nextShift?.id ?? null },
   })
 
   await prisma.intern.update({
     where: { id: managerIntern.id },
-    data: { next_shift_ID: scheduledDays[4].id },
+    data: { next_shift_ID: nextShift?.id ?? null },
   })
   console.log('linked next shift for intern and site manager')
 
@@ -324,4 +401,3 @@ main()
     await prisma.$disconnect()
     process.exit(1)
   })
-  //new text so i can recommit the changes

@@ -128,7 +128,7 @@ function getColorByDate(date: Date) {
 </script>
 
 <template>
-  <div class="w-[340px] h-[491px] sm:w-[364px] sm:h-[466px] xl:w-[733px] xl:h-[700px] border rounded-lg drop-shadow-md">
+  <div class="w-[340px] h-[491px] sm:w-[364px] sm:h-[466px] xl:w-[733px] xl:h-[700px] border rounded-lg bg-white drop-shadow-md">
     
     <div class="w-[340px] h-[108px] sm:w-[364px] sm:h-[92px] xl:mt-[16px] xl:w-[733px] xl:h-[124px] xl:text-[28px] flex flex-col justify-center pr-[14px] mt-[16px]">
       <div class="flex items-center justify-between">
