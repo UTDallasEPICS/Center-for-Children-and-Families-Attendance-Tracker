@@ -76,12 +76,16 @@ const emptyMessage = computed(() => {
   return 'No workers match this filter.'
 })
 
-// Attendance check-in is owned by another team member and is not part of this
-// PR. Both rosters expose an `attendanceHistoryOpen` boolean saying the view
-// should open; until that view exists, the page acknowledges it with a banner
-// rather than navigating anywhere.
-const attendanceHistoryOpen = ref(false)
-const attendanceWorker = ref<Worker | null>(null)
+/**
+ * Tapping a worker (accordion on mobile, table row on desktop) goes straight
+ * to their attendance history, with no confirmation step.
+ */
+function openAttendanceHistory(worker: Worker) {
+  return navigateTo({
+    path: '/attendanceHistory',
+    query: worker.id ? { internId: worker.id } : undefined,
+  })
+}
 
 /** `Dropdown` works in `{ id, label }` items, so map to and from the id. */
 const siteItem = computed({
@@ -131,10 +135,9 @@ const siteItem = computed({
       </div>
 
       <WorkerAccordionList
-        v-model:attendance-history-open="attendanceHistoryOpen"
         :workers="visibleWorkers"
         :empty-message="emptyMessage"
-        @view-attendance="attendanceWorker = $event"
+        @view-attendance="openAttendanceHistory"
       />
     </div>
 
@@ -157,10 +160,9 @@ const siteItem = computed({
         </div>
 
         <WorkerTable
-          v-model:attendance-history-open="attendanceHistoryOpen"
           :workers="visibleWorkers"
           :empty-message="emptyMessage"
-          @row-click="attendanceWorker = $event"
+          @row-click="openAttendanceHistory"
         />
       </section>
 
@@ -176,11 +178,5 @@ const siteItem = computed({
         <CheckInCodeCard :site-id="selectedSiteId" />
       </aside>
     </div>
-
-    <!-- Shared by every viewport: the stand-in for attendance check-in. -->
-    <AttendanceHistoryPlaceholder
-      v-model="attendanceHistoryOpen"
-      :worker-name="attendanceWorker?.name"
-    />
   </div>
 </template>
