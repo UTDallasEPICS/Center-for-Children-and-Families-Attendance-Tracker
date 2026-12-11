@@ -1,17 +1,56 @@
+
 export default defineEventHandler(async (event) => {
+  const userID = event.context.params?.user_id as string
 
-    const userID = event.context.params?.user_id as string
-
-    const intern = await prisma.intern.findUnique({
-        where: { id: userID },
-        include: {
-            next_shift: true
-        }
+  if (!userID) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Missing user_id parameter"
     })
+  }
 
-    return {
-        shift: intern?.next_shift ?? null,
-        start_time: intern?.next_shift?.start_time ?? null,
-        end_time: intern?.next_shift?.end_time ?? null
+  console.log("========== GET ATTENDANCE ==========")
+  console.log("Intern ID:", userID)
+
+  const intern = await prisma.intern.findUnique({
+    where: {
+      id: userID
+    },
+    include: {
+      next_shift: {
+        include: {
+          location: true,
+          attendance: {
+            where: {
+              internID: userID
+            },
+            orderBy: {
+              clock_in_time: "desc"
+            }
+          }
+        }
+      }
     }
+  })
+
+  if (!intern) {
+    throw createError({
+      statusCode: 404,
+      statusMessage: "Intern not found"
+    })
+  }
+
+  const shift = intern.next_shift
+
+  console.log("Shift found:", !!shift)
+  console.log("Shift ID:", shift?.id)
+  console.log("Attendance records:", shift?.attendance.length ?? 0)
+
+  const shifts = shift ? [shift] : []
+
+  console.log("====================================")
+
+  return {
+    shifts
+  }
 })

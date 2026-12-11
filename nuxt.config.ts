@@ -21,6 +21,7 @@ export default defineNuxtConfig({
             testSiteManagerId: process.env.TEST_SITE_MANAGER_ID,
             testAdminId: process.env.TEST_ADMIN_ID,
         },
+        idSecret: '',
     },
 
     devtools: { enabled: true },
@@ -28,7 +29,7 @@ export default defineNuxtConfig({
     ui: {colorMode: false},
     components: true,
 
-    modules: ["@nuxt/eslint", "@nuxt/ui"],
+    modules: ["@nuxt/eslint", "@nuxt/ui", "@nuxt/image"],
 
     fonts: {
         families: [
