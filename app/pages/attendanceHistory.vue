@@ -34,6 +34,38 @@ const {
 const route = useRoute()
 const { isInRange } = useDateRange()
 
+const attendanceOpen = ref(false)
+const isMobile = ref(false)
+let mobileQuery: MediaQueryList | null = null
+
+function onBreakpointChange(event: MediaQueryListEvent) {
+  isMobile.value = event.matches
+
+  if (!event.matches) attendanceOpen.value = false
+}
+
+onMounted(() => {
+  mobileQuery = window.matchMedia('(max-width: 1023px)')
+  isMobile.value = mobileQuery.matches
+  mobileQuery.addEventListener('change', onBreakpointChange)
+
+  if (selectedIntern.value && isMobile.value) attendanceOpen.value = true
+})
+
+onBeforeUnmount(() => {
+  mobileQuery?.removeEventListener('change', onBreakpointChange)
+})
+
+const modalLocation = computed(() => {
+  const selected = selectedLocation.value
+  if (selected && selected.value !== 'all') return selected.label
+
+  const siteId = selectedIntern.value?.attendance_history
+    ?.find((a: any) => a.scheduled_day?.site_ID)?.scheduled_day?.site_ID
+
+  return (locations.value ?? []).find(l => l.id === siteId)?.location_name ?? null
+})
+
 const locationItems = computed<LocationItem[]>(() => [
   { label: 'All locations', value: 'all' },
   ...(locations.value ?? []).map(l => ({
@@ -55,9 +87,18 @@ const searchQuery = ref('')
 const selectedIntern = ref<any>(findInternFromQuery())
 const selectedStatus = ref('all')
 
+
+function selectIntern(intern: any) {
+  selectedIntern.value = intern
+  if (isMobile.value) attendanceOpen.value = true
+}
+
 // Follow the query if it changes while the page is open
 watch(() => route.query.internId, () => {
-  selectedIntern.value = findInternFromQuery() ?? selectedIntern.value
+  const found = findInternFromQuery()
+  
+  if (!found) return
+  selectIntern(found)
 })
 
 const statuses = [
@@ -219,7 +260,7 @@ function hoursWorked(row: AttendanceRow): number {
         <button
           v-for="intern in visibleInterns"
           :key="intern.id"
-          @click="selectedIntern = intern"
+          @click="selectIntern(intern)"
           class="w-full border-b px-1.5 py-0.5 text-left transition-colors lg:px-[7.2px] lg:py-[3.6px]"
           :class="selectedIntern?.id === intern.id
             ? 'bg-gray-200'
@@ -419,5 +460,13 @@ function hoursWorked(row: AttendanceRow): number {
         </div>
       </div>
     </div>
+
+    <AttendanceHistoryModal
+      v-model:open="attendanceOpen"
+      :intern="selectedIntern"
+      :location="modalLocation"
+      :loading="pending"
+    />
+
   </div>
 </template>
