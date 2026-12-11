@@ -1,33 +1,44 @@
-<script setup>
-import { Search } from 'lucide-vue-next'
+<script setup lang="ts">
+import type { AttendanceStatus } from '@app-types/attendance'
 
-defineProps({
-  count:{
+/**
+ * Tinted attendance stat box used by the mobile Site Overview.
+ *
+ * Sibling to `StatTile`, which renders the same figures as a white card for
+ * the desktop layouts. This box fills the width it is given so a row of four
+ * fits any phone, rather than being pinned to a fixed pixel size.
+ */
+const props = defineProps({
+  count: {
     type: Number,
-    default: 0
+    default: 0,
   },
-  attType:{
+  /** One of `Present`, `Late`, `CalledOff`, `Absent`. */
+  attType: {
     type: String,
-    default: 'present'
-  }
+    default: 'Present',
+  },
 })
 
-
-const getColor = (attType) => {
-  if (attType === 'Present') return { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)' }
-  if (attType === 'Late') return { backgroundColor: 'var(--color-warning-bg)',  color: 'var(--color-warning)' }
-  if (attType === 'CalledOff') return { backgroundColor: 'var(--color-callOff-bg)', color: 'var(--color-callOff)' }
-  if (attType === 'Absent') return { backgroundColor: 'var(--color-error-bg)', color: 'var(--color-error)'}
+/** Map the legacy capitalised prop onto the shared status vocabulary. */
+const STATUS_BY_ATT_TYPE: Record<string, AttendanceStatus> = {
+  Present: 'present',
+  Late: 'late',
+  CalledOff: 'calledOff',
+  Absent: 'absent',
 }
+
+const status = computed<AttendanceStatus>(
+  () => STATUS_BY_ATT_TYPE[props.attType] ?? 'present',
+)
 </script>
 
 <template>
-<div
-  class="w-[142px] h-[98px] rounded-md flex flex-col items-center justify-center text-xl"
-  :style="getColor(attType)"
->
-  <div>{{ count }}</div>
-  <div>{{ attType }}</div>
-</div>
-
+  <div
+    class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-3"
+    :style="statusPillStyle(status)"
+  >
+    <span class="text-lg leading-none">{{ count }}</span>
+    <span class="text-center text-xs leading-tight">{{ statusLabel(status) }}</span>
+  </div>
 </template>

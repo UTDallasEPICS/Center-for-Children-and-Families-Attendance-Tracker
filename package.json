@@ -11,6 +11,8 @@
         "typecheck": "nuxt typecheck",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
+        "db:seed": "prisma db seed",
+        "db:reset": "prisma db seed -- --reset",
         "seed:redcap": "tsx scripts/seed-redcap.ts"
     },
     "dependencies": {

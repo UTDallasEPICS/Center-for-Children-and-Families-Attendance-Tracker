@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -5,7 +6,9 @@ export default defineNuxtConfig({
     compatibilityDate: "2025-07-15",
 
     alias: {
-        '@app-types': './types'
+        // Must be absolute: a relative alias is not emitted into the generated
+        // tsconfig paths, so `@app-types/...` imports would fail to resolve.
+        '@app-types': fileURLToPath(new URL('./types', import.meta.url))
     },
 
     runtimeConfig: {
