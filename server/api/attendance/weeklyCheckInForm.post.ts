@@ -18,7 +18,9 @@ interface WeeklyAnswers {
 }
 
 interface Body {
-  recordId: string
+  id: string
+  semester: number
+  location: number
   week: number
   answers: WeeklyAnswers
 }
@@ -34,12 +36,22 @@ export default defineEventHandler(async (event) => {
 f
   */
 
-  const { recordId, week, answers: a } = await readBody<Body>(event)
+  const { id, semester, location, week, answers: a } = await readBody<Body>(event)
 
   // ── Validate ─────────────────────────────────────────────
-  if (!recordId || !Number.isInteger(week) || week < 1 || week > 12 || !a) {
-    throw createError({ statusCode: 400, statusMessage: 'recordId, week (1–12) and answers are required' })
+  if (!id || !Number.isInteger(semester) || !Number.isInteger(location)   || !Number.isInteger(week) || week < 1 || week > 12 || !a) {
+    throw createError({ statusCode: 400, statusMessage: 'id, semester, location, week (1–12) and answers are required' })
   }
+
+  // Resolve the opaque public id to the real REDCap record id to be able to write back into RedCap
+  const participants = await getCheckInParticipants(semester, location)
+  const match = participants.find(
+    (p) => toPublicId(p.recordId, semester, location) === id,
+  )
+  if (!match) {
+    throw createError({ statusCode: 404, statusMessage: 'Participant not found' })
+  }
+  const recordId = String(match.recordId)
   
   if (a.attended !== '1' && a.attended !== '2') {
     throw createError({ statusCode: 400, statusMessage: 'Please check whether the family attended or not' })
@@ -60,7 +72,7 @@ f
   const clean = (s?: string) => (s ?? '').trim()
 
   const row: Record<string, string> = {
-    record_id: String(recordId),
+    record_id: recordId,
     redcap_event_name: weekEvent(week),
     week_checkin: String(week),
     childatt_checkin: a.attended,
@@ -90,6 +102,7 @@ f
   if (Number(result?.count) !== 1) {
     throw createError({ statusCode: 502, statusMessage: 'REDCap did not save the check-in' })
   }
+  
 
-  return { ok: true, recordId: String(recordId), week}//, checkedInBy: userId }
+  return { ok: true, week }//, checkedInBy: userId }
 })

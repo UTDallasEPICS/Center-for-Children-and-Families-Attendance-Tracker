@@ -14,8 +14,8 @@ interface Question {
 
 const props = defineProps<{
   participant: Participant
-  week: number
   initial?: Answers
+  submitLabel?: string
 }>()
 
 const emit = defineEmits<{ saved: [answers: Answers] }>()
@@ -99,7 +99,7 @@ const editing = ref(false)
 
 // Reset only when the child or week changes, so the 15-second refresh doesn't wipe answers
 watch(
-  () => [props.participant.recordId, props.week],
+  [() => props.participant.id, () => props.participant.week],
   () => {
     Object.assign(answers, blank(), props.initial ?? {})
     tried.value = false
@@ -128,8 +128,10 @@ async function submit() {
     await $fetch('/api/attendance/weeklyCheckInForm', {
       method: 'POST',
       body: {
-        recordId: props.participant.recordId,
-        week: props.week,
+        id: props.participant.id,
+        semester: props.participant.semester,
+        location: props.participant.location,
+        week: props.participant.week,
         answers: { ...answers },
       },
     })
@@ -152,7 +154,7 @@ const inputClass =
       v-if="participant.checkedIn && !editing"
       class="flex items-center justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-800"
     >
-      <span>Week {{ week }} attendance recorded.</span>
+      <span>Week {{ participant.week }} attendance recorded.</span>
       <button type="button" class="font-medium underline" @click="editing = true">Edit</button>
     </div>
 
@@ -174,7 +176,7 @@ const inputClass =
               <input
                 v-model="answers[q.key]"
                 :type="q.type"
-                :name="`${q.key}-${participant.recordId}`"
+                :name="`${q.key}-${participant.id}`"
                 :value="opt.value"
                 class="accent-brand-orange"
               />
@@ -202,7 +204,7 @@ const inputClass =
           :disabled="saving"
           class="flex-1 rounded-md bg-brand-orange py-2.5 font-medium text-white disabled:opacity-60"
         >
-          {{ saving ? 'Saving…' : participant.checkedIn ? 'Save Changes' : 'Check In' }}
+          {{ saving ? 'Saving…' : participant.checkedIn ? 'Save Changes' : (submitLabel ?? 'Check In') }}
         </button>
         <button
           v-if="editing"

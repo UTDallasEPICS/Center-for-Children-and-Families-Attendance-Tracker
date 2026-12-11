@@ -18,7 +18,7 @@ const emit = defineEmits<{
       v-model="model"
       type="text"
       class="flex-1 outline-none bg-transparent text-sm text-color-text-main font-sans font-normal"
-      :placeholder="placeholder || 'Search child by name, DOB or ID.'"
+      :placeholder="placeholder || 'Search child by name or DOB.'"
       @INPUT = "emit('search', model)"
     />
   </div>

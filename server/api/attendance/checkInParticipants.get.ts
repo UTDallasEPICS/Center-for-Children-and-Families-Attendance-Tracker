@@ -1,3 +1,5 @@
+//import {toPublicId} from '~/utils/publicId'
+
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const semester = Number(query.semester)
@@ -14,7 +16,12 @@ export default defineEventHandler(async (event) => {
   ])
 
   return participants.map((p) => ({
-    ...p,
-    checkedIn: checkedInIds.has(p.recordId),
-  }))
+  id: toPublicId(p.recordId, semester, location),
+  name: p.name,
+  dob: p.dob,
+  checkedIn: checkedInIds.has(String(p.recordId)),
+  semester: p.sem,
+  location,
+  week,
+}))
 })

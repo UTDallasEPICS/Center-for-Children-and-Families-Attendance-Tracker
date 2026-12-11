@@ -1,6 +1,8 @@
 export interface Participant {
-  recordId: string
-  sem: number
+  id: string
+  semester: number
+  location: number
+  week: number
   name: string
   dob: string
   phone: string
