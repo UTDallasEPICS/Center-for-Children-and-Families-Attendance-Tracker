@@ -27,7 +27,6 @@ export default defineEventHandler(async (event) => {
 
 attendanceRecords.forEach((record) => {
     const shiftTime = record.scheduled_day.start_time;
-})
 
         const shift = {
             datetime: record.scheduled_day.start_time.toISOString(),
@@ -44,7 +43,10 @@ attendanceRecords.forEach((record) => {
             future_shifts.push(shift)
         }
 
-        
+    })
+    
+
+
     return {
         attendance_history: {
             previous_shifts,
