@@ -1,8 +1,8 @@
 export default defineEventHandler(async (event) => { //Got rid of defineEventHandler import
     // Removed parameter checking
-    const userID = event.context.params?.user_id as string
+    const internID = event.context.params?.user_id as string
 
-    if (!userID) {
+    if (!internID) {
         throw createError({
             statusCode: 400,
             statusMessage: "User ID is required"
@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => { //Got rid of defineEventHan
     const now = Date.now()
 
     const attendanceRecords = await prisma.attendance.findMany({
-        where: { userID },
+        where: { internID },
         orderBy: { clock_in_time: "asc" }
     })
 

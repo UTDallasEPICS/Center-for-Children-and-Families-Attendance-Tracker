@@ -104,7 +104,15 @@ function handlePaste(event: ClipboardEvent) {
 }
 
 function handleConfirm() {
-  if (!isPinComplete.value) return
+  console.log("PIN Modal: Confirm button clicked")
+
+  if (!isPinComplete.value) {
+    console.log("PIN Modal: PIN is incomplete")
+    return
+  }
+
+  console.log("PIN Modal: Emitting confirm event")
+
   emit("confirm", pinDigits.value.join(""))
 }
 
