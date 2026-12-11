@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { CalendarDate } from '@internationalized/date'
+import { CalendarDate, getLocalTimeZone } from '@internationalized/date'
 import { Dot } from 'lucide-vue-next'
 
 interface Shift {
   datetime: string
+  start_time: string
+  end_time: string
   attendance_status: string | null
-  clock_in_time: string
+  clock_in_time: string | null
   clock_out_time: string | null
 }
 
@@ -26,8 +28,9 @@ const placeholder = shallowRef(todayDate)
 //so using this as a temp user info for now
 const userID = 'intern-seed-001'
 
-const { data: attendanceData} = await useFetch<AttendanceResponse>(
-  () => `/api/intern/schedule/${userID}`
+const { data: attendanceData } = await useFetch<AttendanceResponse>(
+  () => `/api/intern/schedule/${userID}`,
+  { key: `intern-schedule-${userID}` },
 )
 
 const allShifts = computed(() => {
@@ -53,30 +56,47 @@ const shiftCount = computed(() => {
   }
 })
 
-function formatTime(datetime: string) {
-  return new Date(datetime).toLocaleTimeString('en-US', {
+function formatTime(value: string | Date | null | undefined) {
+  if (value == null) return null
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
-    hour12: true
+    hour12: true,
   })
+}
+
+/** Calendar day key in the viewer's local timezone (matches UCalendar selection). */
+function localDateKey(isoOrDate: string | Date) {
+  const date = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
 const selectedDayWorkTime = computed(() => {
   const selectedDate = modelValue.value.toString()
 
   return allShifts.value
-    .filter((shift) => shift.datetime.substring(0, 10) === selectedDate)
+    .filter((shift) => localDateKey(shift.start_time ?? shift.datetime) === selectedDate)
     .map((shift) => {
-      const clockIn = new Date(shift.clock_in_time)
-      const clockOut = shift.clock_out_time ? new Date(shift.clock_out_time) : null
+      const clockInRaw = shift.clock_in_time
+      const clockOutRaw = shift.clock_out_time
+      const clockIn = clockInRaw ? new Date(clockInRaw) : null
+      const clockOut = clockOutRaw ? new Date(clockOutRaw) : null
+      const scheduledStart = formatTime(shift.start_time)
+      const scheduledEnd = formatTime(shift.end_time)
 
       let duration = ''
 
       if (
         shift.attendance_status !== 'absent' &&
+        clockIn &&
         clockOut &&
-        !isNaN(clockIn.getTime()) &&
-        !isNaN(clockOut.getTime()) &&
+        !Number.isNaN(clockIn.getTime()) &&
+        !Number.isNaN(clockOut.getTime()) &&
         clockOut >= clockIn
       ) {
         const totalMinutes = Math.floor(
@@ -87,24 +107,25 @@ const selectedDayWorkTime = computed(() => {
         duration = `${hours}h ${minutes}m`
       }
 
+      const clockInLabel = formatTime(clockInRaw)
+      const clockOutLabel = formatTime(clockOutRaw)
       return {
-        clockIn: formatTime(shift.clock_in_time),
-        clockOut: shift.clock_out_time ? formatTime(shift.clock_out_time) : null,
+        timeRange: clockInLabel
+          ? `${clockInLabel} – ${clockOutLabel ?? 'In progress'}`
+          : scheduledStart && scheduledEnd
+            ? `${scheduledStart} – ${scheduledEnd}`
+            : 'No clock times',
         duration,
-        attendance_status: shift.attendance_status
+        attendance_status: shift.attendance_status,
       }
     })
 })
 
 function getColorByDate(date: Date) {
-  const shift = allShifts.value.find((s) => {
-    const shiftDate = new Date(s.datetime)
-    return (
-      shiftDate.getUTCFullYear() === date.getUTCFullYear() &&
-      shiftDate.getUTCMonth() === date.getUTCMonth() &&
-      shiftDate.getUTCDate() === date.getUTCDate()
-    )
-  })
+  const key = localDateKey(date)
+  const shift = allShifts.value.find(
+    (s) => localDateKey(s.start_time ?? s.datetime) === key,
+  )
 
   if (!shift) return undefined
 
@@ -115,8 +136,8 @@ function getColorByDate(date: Date) {
       return 'error'
     case 'late':
       return 'warning'
-    case 'Future_shift':
-      return 'color' //no color rn probably will be grey
+    case 'future_shift':
+      return 'neutral'
     case 'called_off':
       return 'secondary'
     case 'covering_shift':
@@ -218,8 +239,8 @@ function getColorByDate(date: Date) {
                     'text-[var(--color-text-main)]',
                     { 'opacity-40': day.month !== placeholder.month }
                   ]"    
-          :show="!!getColorByDate(day.toDate('UTC'))"
-          :color="getColorByDate(day.toDate('UTC'))"
+          :show="!!getColorByDate(day.toDate(getLocalTimeZone()))"
+          :color="getColorByDate(day.toDate(getLocalTimeZone()))"
           size="md"
         >
           <span>{{ day.day }}</span>
@@ -250,7 +271,7 @@ function getColorByDate(date: Date) {
               </template>
               
               <template v-else>
-                {{ shift.clockIn }} – {{   shift.clockOut ?? 'In progress' }}
+                {{ shift.timeRange }}
               </template>
             </p>
           </div>

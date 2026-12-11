@@ -22,6 +22,8 @@ export default defineNuxtConfig({
             testAdminId: process.env.TEST_ADMIN_ID,
         },
         idSecret: '',
+        /** Optional; when set, POST /api/demo/reseed requires header x-demo-reseed-secret or ?secret= */
+        demoReseedSecret: process.env.DEMO_RESEED_SECRET ?? '',
     },
 
     devtools: { enabled: true },

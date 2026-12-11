@@ -252,6 +252,7 @@ async function handleClick(pin: string) {
     closePopup()
 
     await refresh()
+    await refreshNuxtData(`intern-schedule-${internID}`)
 
     closePopup()
 
