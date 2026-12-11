@@ -14,8 +14,9 @@ export default defineNuxtConfig({
     runtimeConfig: {
         redcapApiToken: process.env.REDCAP_API_TOKEN,
         programStartDate: process.env.PROGRAM_START_DATE,
+        /** SQLite URL for the running server (overridden at deploy via NUXT_DATABASE_URL). */
+        databaseUrl: process.env.DATABASE_URL || "file:./prisma/dev.db",
         public: {
-            dbURL: process.env.DATABASE_URL,
             redcapApiUrl: process.env.REDCAP_API_URL,
             testInternId: process.env.TEST_INTERN_ID,
             testSiteManagerId: process.env.TEST_SITE_MANAGER_ID,
