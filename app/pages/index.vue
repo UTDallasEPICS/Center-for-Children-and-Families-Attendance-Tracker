@@ -3,7 +3,7 @@
     <div class="mx-auto w-full max-w-[800px] px-4 pb-10 pt-6 md:max-w-6xl md:px-8 md:pt-12">
       <h1 class="mb-3 text-center text-2xl font-medium text-neutral-900 md:hidden">Intern Home</h1>
 
-      <div class="grid grid-cols-1 gap-y-4 md:grid-cols-2 md:items-stretch md:gap-x-8 md:gap-y-0 lg:gap-x-12">
+      <div class="grid grid-cols-1 gap-y-4 md:grid-cols-2 md:items-end md:gap-x-8 md:gap-y-0 lg:gap-x-12">
 
         <!-- Mobile header (centered on small screens) -->
         <div class="min-w-0 text-center md:hidden">
@@ -119,16 +119,23 @@
           </p>
         </div>
 
-        <!-- Calendar: aligned to bottom of second box on md -->
-       <!-- Calendar: natural height & width on sm, bottom-aligned on md -->
-        <div class="min-w-0">
-          <CalendarSection class="mx-auto " />
+        <!-- Calendar: natural size on sm, bottom-aligned without stretching on md -->
+    <!-- Calendar: aligned with top of boxes on md, natural size on sm -->
+        <div class="min-w-0 md:self-start">
+          <CalendarSection class="mx-auto" />
         </div>
       </div>
     </div>
+
+    <!-- Check-in PIN Modal -->
+
+<CheckInPinModal
+      v-model="showPopup"
+      :checked-in="checkedIn"
+      @confirm="handleClick"
+    />
   </div>
 </template>
-
 <script setup lang="ts">
 interface Attendance {
   clock_in_time: string | null
