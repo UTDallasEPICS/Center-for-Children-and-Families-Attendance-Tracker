@@ -11,26 +11,13 @@ export default defineEventHandler(async (event) => {
   console.log("Submitted code:", check_in_code)
 
   try {
-    // 1. Find intern and next shift
+    // 1. Find the intern and the shift in progress at their site
     const intern = await prisma.intern.findUnique({
       where: { id: internID },
       include: {
-        next_shift: {
-          include: {
-            location: true
-          }
-        }
+        next_shift: true
       }
     })
-
-    let activeShift = intern?.next_shift ?? null
-
-    console.log("\n========== INTERN DEBUG ==========")
-    console.log("Intern found:", !!intern)
-    console.log("Active shift found:", !!activeShift)
-    console.log("Active location found:", !!activeShift?.location)
-    console.log("Shift ID:", activeShift?.id)
-    console.log("==================================")
 
     if (!intern) {
       throw createError({
@@ -39,79 +26,62 @@ export default defineEventHandler(async (event) => {
       })
     }
 
+    // The shift in progress at this intern's site, not the next one that has
+    // not started yet.
+    const activeShift = intern.next_shift
+      ? await prisma.scheduled_day.findFirst({
+          where: {
+            site_ID: intern.next_shift.site_ID,
+            start_time: { lte: curr_date },
+            end_time: { gt: curr_date },
+          },
+          include: { location: true },
+          orderBy: { start_time: "asc" },
+        })
+      : null
+
+    console.log("\n========== INTERN DEBUG ==========")
+    console.log("Intern found:", !!intern)
+    console.log("Active shift found:", !!activeShift)
+    console.log("Active location found:", !!activeShift?.location)
+    console.log("Shift ID:", activeShift?.id)
+    console.log("==================================")
+
     if (!activeShift) {
       throw createError({
         statusCode: 400,
-        statusMessage: "No scheduled shift found"
+        statusMessage: "No active shift at this time"
       })
     }
 
-    // 2. Check active shift time
+    // Check-in needs the site code. Check-out only needs an open clock-in.
+    if (check_in_type) {
+      const actualCode = activeShift.location.attendance_code
+      const inputCode = check_in_code
 
-    // Skip shift-time validation during development
-if (!import.meta.dev) {
-  if (
-    curr_date < activeShift.start_time ||
-    curr_date > activeShift.end_time
-  ) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: "No active shift at this time"
-    })
-  }
-}
-
-console.log(
-  "Shift time validation:",
-  import.meta.dev ? "SKIPPED (DEVELOPMENT)" : "ENFORCED (PRODUCTION)"
-)
-
-    // if (
-    //   curr_date < activeShift.start_time ||
-    //   curr_date > activeShift.end_time
-    // ) {
-    //   throw createError({
-    //     statusCode: 400,
-    //     statusMessage: "No active shift at this time"
-    //   })
-    // }
-
-    // 3. Validate attendance code
-    // 3. Validate attendance code
-    const actualCode = activeShift.location.attendance_code
-    const inputCode = check_in_code
-
-    if (!import.meta.dev) {
       console.log("\n========== PIN DEBUG ==========")
       console.log("Submitted code:", inputCode)
       console.log("Database attendance code:", actualCode)
       console.log("PIN MATCH:", inputCode === actualCode)
       console.log("===============================")
 
-      if (check_in_type) {
-        if (!actualCode || actualCode !== inputCode) {
-          throw createError({
-            statusCode: 400,
-            statusMessage: "Invalid attendance code"
-          })
-        }
+      if (!actualCode || actualCode !== inputCode) {
+        throw createError({
+          statusCode: 400,
+          statusMessage: "Invalid attendance code"
+        })
+      }
 
-        if (
-          activeShift.location.code_expires_at &&
-          curr_date > activeShift.location.code_expires_at
-        ) {
-          throw createError({
-            statusCode: 400,
-            statusMessage: "Attendance code has expired"
-          })
-        }
+      if (
+        activeShift.location.code_expires_at &&
+        curr_date > activeShift.location.code_expires_at
+      ) {
+        throw createError({
+          statusCode: 400,
+          statusMessage: "Attendance code has expired"
+        })
       }
     }
-
-    console.log(
-      "Attendance code validation:",
-      import.meta.dev ? "SKIPPED (DEVELOPMENT)" : "ENFORCED (PRODUCTION)"
-    )
     // 4. Find existing attendance
     let attendance = await prisma.attendance.findFirst({
       where: {

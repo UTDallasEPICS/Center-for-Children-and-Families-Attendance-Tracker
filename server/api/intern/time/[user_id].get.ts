@@ -17,19 +17,7 @@ export default defineEventHandler(async (event) => {
       id: userID
     },
     include: {
-      next_shift: {
-        include: {
-          location: true,
-          attendance: {
-            where: {
-              internID: userID
-            },
-            orderBy: {
-              clock_in_time: "desc"
-            }
-          }
-        }
-      }
+      next_shift: true
     }
   })
 
@@ -40,14 +28,33 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const shift = intern.next_shift
+  const now = new Date()
+  const siteId = intern.next_shift?.site_ID
 
-  console.log("Shift found:", !!shift)
-  console.log("Shift ID:", shift?.id)
-  console.log("Attendance records:", shift?.attendance.length ?? 0)
+  // Unfinished shifts at this intern's site. The in-progress one sorts first
+  // because it started earlier than anything still ahead.
+  const shifts = siteId
+    ? await prisma.scheduled_day.findMany({
+        where: {
+          site_ID: siteId,
+          end_time: { gt: now },
+        },
+        orderBy: { start_time: "asc" },
+        include: {
+          location: true,
+          attendance: {
+            where: { internID: userID },
+            orderBy: { clock_in_time: "desc" },
+          },
+        },
+      })
+    : []
 
-  const shifts = shift ? [shift] : []
+  const active = shifts.find(shift => shift.start_time <= now)
 
+  console.log("Shift found:", shifts.length > 0)
+  console.log("Active shift ID:", active?.id ?? null)
+  console.log("Attendance records:", active?.attendance.length ?? 0)
   console.log("====================================")
 
   return {

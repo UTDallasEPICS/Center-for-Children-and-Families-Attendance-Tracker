@@ -10,6 +10,9 @@
 // Everything here is anchored to the CURRENT week (Sunday-Saturday), so the
 // Site Manager page always has this week's shifts to report on no matter when
 // the seed is run. Nothing is hardcoded to a fixed calendar range.
+// Weekday shifts are 9 AM–12 PM local. The shift on today's date runs from
+// one hour ago until one hour from now. Saturday and Sunday get that same
+// window as an extra shift, so a seed always has one shift in progress.
 
 import { PrismaClient, Attendance_status } from '../prisma/generated/client'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
@@ -22,9 +25,10 @@ const prisma = new PrismaClient({ adapter })
 
 const RESET = process.argv.includes('--reset')
 
-/** Shifts run 9 AM - 12 PM local time. */
+/** Weekday shifts other than today run 9 AM–12 PM local time. */
 const SHIFT_START_HOUR = 9
 const SHIFT_END_HOUR = 12
+const LIVE_SHIFT_MS = 60 * 60 * 1000
 
 /**
  * One character per weekday, Monday first:
@@ -74,6 +78,20 @@ function at(day: Date, hour: number, minute = 0): Date {
   const d = new Date(day)
   d.setHours(hour, minute, 0, 0)
   return d
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear()
+    && a.getMonth() === b.getMonth()
+    && a.getDate() === b.getDate()
+}
+
+/** A two-hour window centered on `now`: started one hour ago, ends in one hour. */
+function liveWindow(now: Date): { start: Date, end: Date } {
+  return {
+    start: new Date(now.getTime() - LIVE_SHIFT_MS),
+    end: new Date(now.getTime() + LIVE_SHIFT_MS),
+  }
 }
 
 /** Delete every row, children first, so a reseed starts from nothing. */
@@ -149,19 +167,24 @@ async function main() {
   console.log('created site manager')
 
   // --- Scheduled days: Monday-Friday of this week, one shift per site ---
+  // Today's shift (or an extra Saturday/Sunday shift) is in progress.
+  const now = new Date()
   const siteIds = [...new Set(INTERNS.map(intern => intern.siteId))]
   const weekdays = days.slice(1, 6) // Monday .. Friday
+  const weekend = now.getDay() === 0 || now.getDay() === 6
 
   /** `scheduledDays[siteId][weekdayIndex]` */
   const scheduledDays: Record<string, { id: string, start: Date, end: Date }[]> = {}
+  let scheduledCount = 0
 
   for (const siteId of siteIds) {
     scheduledDays[siteId] = []
 
     for (const [index, day] of weekdays.entries()) {
       const id = `shift-seed-site${siteId}-day${index + 1}`
-      const start = at(day, SHIFT_START_HOUR)
-      const end = at(day, SHIFT_END_HOUR)
+      const window = isSameDay(day, now) ? liveWindow(now) : null
+      const start = window?.start ?? at(day, SHIFT_START_HOUR)
+      const end = window?.end ?? at(day, SHIFT_END_HOUR)
 
       await prisma.scheduled_day.upsert({
         where: { id },
@@ -170,12 +193,26 @@ async function main() {
       })
 
       scheduledDays[siteId]!.push({ id, start, end })
+      scheduledCount++
+    }
+
+    if (weekend) {
+      const id = `shift-seed-site${siteId}-live`
+      const { start, end } = liveWindow(now)
+
+      await prisma.scheduled_day.upsert({
+        where: { id },
+        update: { start_time: start, end_time: end, site_ID: siteId },
+        create: { id, start_time: start, end_time: end, site_ID: siteId },
+      })
+
+      scheduledDays[siteId]!.push({ id, start, end })
+      scheduledCount++
     }
   }
-  console.log(`created ${siteIds.length * weekdays.length} scheduled days`)
+  console.log(`created ${scheduledCount} scheduled days`)
 
   // --- Attendance for every shift that has already started ---
-  const now = new Date()
   let attendanceCount = 0
 
   for (const seed of INTERNS) {
@@ -186,15 +223,18 @@ async function main() {
 
       const code = seed.pattern[index % seed.pattern.length] ?? 'P'
       const id = `att-${seed.id}-day${index + 1}`
+      const ongoing = shift.start <= now && shift.end > now
 
       let status: Attendance_status = Attendance_status.PRESENT
-      let clockIn: Date | null = at(shift.start, SHIFT_START_HOUR, -2)
-      let clockOut: Date | null = shift.end
+      // Clock-in is relative to this shift's start. An in-progress shift has
+      // no clock-out yet, so the intern still reads as checked in.
+      let clockIn: Date | null = new Date(shift.start.getTime() - 2 * 60 * 1000)
+      let clockOut: Date | null = ongoing ? null : shift.end
 
       if (code === 'L') {
         // Late is not a database status — it is a clock-in after the shift
         // started, and the API derives it from these two timestamps.
-        clockIn = at(shift.start, SHIFT_START_HOUR, 14)
+        clockIn = new Date(shift.start.getTime() + 14 * 60 * 1000)
       }
       else if (code === 'C') {
         status = Attendance_status.CALLED_OFF
@@ -273,7 +313,8 @@ async function main() {
   // --- Next shift pointers ---
   for (const seed of INTERNS) {
     const shifts = scheduledDays[seed.siteId] ?? []
-    const next = shifts.find(shift => shift.start > now) ?? shifts[0]
+    const live = shifts.find(shift => shift.start <= now && shift.end > now)
+    const next = live ?? shifts.find(shift => shift.start > now) ?? shifts[0]
     if (!next) continue
 
     await prisma.intern.update({

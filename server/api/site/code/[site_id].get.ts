@@ -23,12 +23,12 @@ export default defineEventHandler(async (event) => {
 
   const now = new Date()
 
+  // In progress: already started, not yet ended. A later shift does not count.
   const activeShift = await prisma.scheduled_day.findFirst({
     where: {
       site_ID: site_id,
-      start_time: {
-        gte: now
-      }
+      start_time: { lte: now },
+      end_time: { gt: now },
     },
     orderBy: {
       start_time: "asc"
@@ -42,11 +42,13 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // A code belongs to this shift only. A code minted for another window is replaced.
+  const sameShift = site.code_expires_at?.getTime() === activeShift.end_time.getTime()
   const expired = !site.code_expires_at || now >= site.code_expires_at
 
   let code = site.attendance_code
 
-  if (!code || expired) {
+  if (!code || expired || !sameShift) {
     const chars = "0123456789"
 
     code = Array.from({ length: 4 }, () =>

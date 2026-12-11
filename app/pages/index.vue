@@ -258,7 +258,7 @@ async function handleClick(pin: string) {
   } catch (error) {
 
     checkError.value = isCheckingOut
-      ? 'Check-out failed. Please check your PIN and try again.'
+      ? 'Check-out failed. Please try again.'
       : 'Check-in failed. Please check your PIN and try again.'
 
   } finally {
